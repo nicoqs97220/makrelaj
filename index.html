@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d3557">
+<title>Makrelaj</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="screen-title" class="screen active">
+    <div class="title-wrap">
+      <div class="logo">MAKRELAJ</div>
+      <p class="tagline">Enquêtes, contes et milan aux Antilles</p>
+      <button id="btn-play" class="btn primary big">Jouer</button>
+      <p class="proto-note">Version de test — Martinique</p>
+    </div>
+  </section>
+
+  <section id="screen-map" class="screen">
+    <header class="bar">
+      <button class="icon-btn" data-back="title" aria-label="Retour">‹</button>
+      <h1>Martinique</h1>
+      <span class="bar-space"></span>
+    </header>
+    <div id="map-wrap">
+      <svg id="map-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+      <p class="map-hint"><span id="map-progress"></span><br><small>Touche une commune</small></p>
+      <div class="legend">
+        <span><i style="background:#d62828"></i>À faire</span>
+        <span><i style="background:#f4a300"></i>En cours</span>
+        <span><i style="background:#2a9d8f"></i>Terminée</span>
+        <span><i style="background:#fdf3e1"></i>En préparation</span>
+        <span><i style="background:#8d877c"></i>Verrouillée</span>
+      </div>
+    </div>
+    <div id="commune-card" class="card hidden"></div>
+  </section>
+
+  <section id="screen-scene" class="screen">
+    <header class="bar">
+      <button class="icon-btn" id="btn-scene-back" aria-label="Retour à la carte">‹</button>
+      <h1 id="scene-title">Fort-de-France</h1>
+      <button class="icon-btn" id="btn-carnet" aria-label="Carnet d'enquête">📒</button>
+    </header>
+    <div id="scene-wrap">
+      <canvas id="scene"></canvas>
+      <div class="zoom-btns">
+        <button class="icon-btn" id="btn-zin" aria-label="Zoomer">+</button>
+        <button class="icon-btn" id="btn-zout" aria-label="Dézoomer">−</button>
+      </div>
+      <div id="toast" class="toast"></div>
+    </div>
+    <div id="question-panel" class="panel"></div>
+  </section>
+
+  <div id="modal" class="modal hidden"><div class="modal-box" id="modal-box"></div></div>
+</div>
+
+<script src="martinique.js"></script>
+<script src="scene.js"></script>
+<script src="fortdefrance.js"></script>
+<script src="enquetes-gen.js"></script>
+<script src="generator.js"></script>
+<script src="communes-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

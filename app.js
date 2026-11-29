@@ -1,0 +1,384 @@
+// Makrelaj — prototype : écrans, carte, plan de la commune, carnet d'enquête, sauvegarde.
+(function () {
+  const KEY = 'makrelaj_proto_v1';
+  const DATA = {}; MK_COMMUNES_DATA.forEach(d => { DATA[d.id] = d; });
+  const CACHE = {};
+  // Une commune = son plan (world) + ses enquêtes. Fort-de-France a son plan dessiné à la main.
+  function getCommune(id) {
+    if (CACHE[id]) return CACHE[id];
+    const d = DATA[id], name = MK_MARTINIQUE.communes.find(c => c.id === id).name;
+    let world;
+    if (id === 'fdf') {
+      world = MK_FDF;
+      world.enquetes.forEach((e, i) => { const b = d.enquetes[i]; if (b && !e.playable) { e.titre = b.titre; e.pitch = b.pitch; } });
+    } else world = MK_buildCommune(d);
+    return (CACHE[id] = { id, name, world, enquetes: world.enquetes, anecdote: d.anecdote });
+  }
+  let COMMUNE = getCommune('fdf'), WORLD = COMMUNE.world;
+  const TRAILC = { albert: '#3a6ea5', fifi: '#e07aa8', lea: '#e0a800' };
+  const $ = s => document.querySelector(s);
+
+  let E = null;            // enquête en cours
+  let mode = 'hub';        // 'hub' = plan de la commune, 'case' = enquête
+  let selected = null;     // dossier choisi sur le plan
+
+  // ---------- Sauvegarde ----------
+  let save = {};
+  try { save = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { save = {}; }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (_) { /* stockage indisponible */ } }
+  function state(id) {
+    id = id || E.id;
+    if (!save[id]) save[id] = { qi: 0, found: [], hints: {}, done: false, intro: false };
+    return save[id];
+  }
+  function caseStatus(c) {
+    if (!c.playable) return 'Bientôt';
+    const s = save[c.id];
+    if (s && s.done) return 'Résolue ✔';
+    if (s && s.qi > 0) return `En cours : ${s.qi} / ${c.data.questions.length}`;
+    return 'À jouer';
+  }
+  const solvedCount = (id) => {
+    id = id || COMMUNE.id;
+    const n = N_ENQ;
+    let s = 0; for (let i = 1; i <= n; i++) if (save[id + i] && save[id + i].done) s++;
+    return s;
+  };
+
+  // ---------- Écrans ----------
+  function show(name) {
+    document.querySelectorAll('.screen').forEach(el => el.classList.toggle('active', el.id === 'screen-' + name));
+    if (name === 'map') { buildMap(); $('#commune-card').classList.add('hidden'); }
+    if (name === 'scene') enterScene();
+  }
+  $('#btn-play').addEventListener('click', () => show('map'));
+  document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back)));
+
+  // ---------- Fenêtre ----------
+  function modal(html, buttons) {
+    const box = $('#modal-box');
+    box.innerHTML = html + '<div class="row"></div>';
+    const row = box.querySelector('.row:last-child');
+    (buttons || [{ label: 'OK' }]).forEach(b => {
+      const el = document.createElement('button');
+      el.className = 'btn' + (b.primary ? ' primary' : ''); el.textContent = b.label;
+      el.addEventListener('click', () => { if (!b.keep) closeModal(); if (b.fn) b.fn(); });
+      row.appendChild(el);
+    });
+    $('#modal').classList.remove('hidden');
+    return box;
+  }
+  function closeModal() { $('#modal').classList.add('hidden'); }
+
+  // ---------- Carte de la Martinique ----------
+  const M = MK_MARTINIQUE;
+  // ---------- Avancement et verrouillage des communes ----------
+  // On commence à Fort-de-France. Une commune s'ouvre quand une commune VOISINE est terminée
+  // (toutes ses enquêtes jouables résolues) : le jeu s'étend autour de Fort-de-France.
+  // Test : ajouter ?test=1 à l'adresse pour tout ouvrir.
+  const COL = { todo: '#d62828', doing: '#f4a300', done: '#2a9d8f', soon: '#fdf3e1', locked: '#8d877c' };
+  const N_ENQ = 10; // enquêtes par commune (toutes jouables)
+  const PLAYABLE_IDS = {}; MK_COMMUNES_DATA.forEach(d => { PLAYABLE_IDS[d.id] = Array.from({ length: N_ENQ }, (_, i) => d.id + (i + 1)); });
+  const PLAYABLE = {}; Object.keys(PLAYABLE_IDS).forEach(k => { PLAYABLE[k] = PLAYABLE_IDS[k].length; });
+  const START = 'fdf', TEST_ALL = /[?&]test=1/.test(location.search) || location.hash === '#test';
+  const NB = {
+    fdf: ['schoelcher', 'lamentin', 'sjoseph'], schoelcher: ['cpilote', 'sjoseph', 'fsd', 'mvert'],
+    cpilote: ['bellef', 'mvert'], bellef: ['carbet', 'mvert'], carbet: ['spierre', 'mvert', 'fsd'],
+    spierre: ['precheur', 'mrouge', 'fsd'], precheur: ['mrouge', 'grandriv'], grandriv: ['macouba'],
+    macouba: ['bpointe', 'mrouge'], bpointe: ['ajoupa', 'lorrain', 'mrouge'], ajoupa: ['lorrain', 'mrouge'],
+    mrouge: ['fsd', 'lorrain'], lorrain: ['marigot'], marigot: ['smarie', 'mrouge'], smarie: ['trinite', 'grosmorne'],
+    trinite: ['grosmorne', 'robert'], grosmorne: ['robert', 'sjoseph', 'fsd'], fsd: ['sjoseph', 'mvert', 'mrouge'],
+    sjoseph: ['robert', 'lamentin'], robert: ['lamentin', 'francois'], lamentin: ['francois', 'ducos', 'sesprit'],
+    francois: ['sesprit', 'vauclin'], ducos: ['rsalee', 'sesprit'], sesprit: ['vauclin', 'rpilote', 'rsalee'],
+    troisilets: ['rsalee', 'arlet', 'diamant'], arlet: ['diamant'], diamant: ['rsalee', 'sluce'],
+    rsalee: ['sluce', 'rpilote'], sluce: ['rpilote'], rpilote: ['vauclin', 'marin'], marin: ['vauclin', 'sanne'], vauclin: [], sanne: []
+  };
+  Object.keys(NB).forEach(a => NB[a].forEach(b => { NB[b] = NB[b] || []; if (!NB[b].includes(a)) NB[b].push(a); }));
+  const nameOf = id => M.communes.find(c => c.id === id).name;
+  function communeDone(id) { const ids = PLAYABLE_IDS[id]; return !!ids && ids.length > 0 && ids.every(e => save[e] && save[e].done); }
+  function isUnlocked(id) { return TEST_ALL || id === START || (NB[id] || []).some(communeDone); }
+  const unlockedSet = () => M.communes.filter(c => isUnlocked(c.id)).map(c => c.id);
+  function communeProgress(id) {
+    const total = N_ENQ, solved = solvedCount(id);
+    if (!isUnlocked(id)) return { state: 'locked', solved, total };
+    if (!PLAYABLE[id]) return { state: 'soon', solved, total };
+    let started = false; for (let i = 1; i <= total; i++) if (save[id + i] && (save[id + i].qi > 0 || save[id + i].done)) started = true;
+    return { state: communeDone(id) ? 'done' : (started ? 'doing' : 'todo'), solved, total };
+  }
+  function buildMap() {
+    const svg = $('#map-svg');
+    svg.setAttribute('viewBox', M.viewBox);
+    let h = '<defs><pattern id="waves" width="40" height="20" patternUnits="userSpaceOnUse">' +
+      '<path d="M0 10 q10 -6 20 0 t20 0" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/></pattern></defs>';
+    h += '<rect x="-300" y="-300" width="1040" height="1125" fill="url(#waves)"/>';
+    h += `<path d="${M.path}" fill="#86c46a" stroke="#2b2118" stroke-width="2.5" stroke-linejoin="round"/>`;
+    const [px, py] = M.proj(-61.165, 14.81), [cx, cy] = M.proj(-61.10, 14.705);
+    h += `<ellipse cx="${px}" cy="${py}" rx="34" ry="24" fill="#5f9e4a" stroke="#2b2118" stroke-width="1" stroke-dasharray="3 3"/>`;
+    h += `<text x="${px}" y="${py + 3}" font-size="9" text-anchor="middle" fill="#1f3d17" font-style="italic">Montagne Pelée</text>`;
+    h += `<ellipse cx="${cx}" cy="${cy}" rx="26" ry="18" fill="#6aa953" stroke="#2b2118" stroke-width="1" stroke-dasharray="3 3"/>`;
+    h += `<text x="${cx}" y="${cy + 3}" font-size="8" text-anchor="middle" fill="#1f3d17" font-style="italic">Pitons du Carbet</text>`;
+    h += '<text x="70" y="420" font-size="13" fill="rgba(255,255,255,.85)" font-style="italic">Mer des Caraïbes</text>';
+    h += '<text x="300" y="70" font-size="13" fill="rgba(255,255,255,.85)" font-style="italic" text-anchor="middle">Océan Atlantique</text>';
+    // Position du nom de chaque commune (décalages pour éviter les chevauchements)
+    const LP = { grandriv: [-6, -7, 'end'], macouba: [0, -8, 'middle'], bpointe: [5, 11, 'start'], francois: [7, 3, 'start'],
+      diamant: [0, 13, 'middle'], sluce: [0, 13, 'middle'], rpilote: [0, -8, 'middle'], marin: [7, 3, 'start'], mvert: [0, 13, 'middle'],
+      lamentin: [7, 3, 'start'], ajoupa: [7, 3, 'start'] };
+    const lp = c => LP[c.id] || (c.x < 300 ? [7, 3, 'start'] : [-7, 3, 'end']);
+    const big = c => { const s = communeProgress(c.id).state; return s === 'todo' || s === 'doing' || s === 'done'; };
+    M.communes.filter(c => !big(c)).forEach(c => {
+      const st = communeProgress(c.id).state;
+      h += `<g class="commune" data-id="${c.id}" data-state="${st}"><circle cx="${c.x}" cy="${c.y}" r="13" fill="transparent"/>` +
+        `<circle class="dot" cx="${c.x}" cy="${c.y}" r="${st === 'locked' ? 4.5 : 6}" fill="${COL[st]}" stroke="#2b2118" stroke-width="1.5"/>` +
+        (st === 'locked' ? `<path d="M${c.x - 2} ${c.y - 1} v-1.6 a2 2 0 0 1 4 0 v1.6" fill="none" stroke="#fdf3e1" stroke-width="1"/>` : '') +
+        `<text x="${c.x + lp(c)[0]}" y="${c.y + lp(c)[1]}" font-size="8.5" font-weight="700" text-anchor="${lp(c)[2]}" ` +
+        `fill="${st === 'locked' ? '#5a554d' : '#2b2118'}" stroke="#fdf3e1" stroke-width="2.4" paint-order="stroke">${c.name}</text></g>`;
+    });
+    M.communes.filter(big).forEach(c => {
+      const pr = communeProgress(c.id), col = COL[pr.state];
+      h += `<g class="commune" data-id="${c.id}" data-state="${pr.state}"><circle cx="${c.x}" cy="${c.y}" r="18" fill="transparent"/>` +
+        (pr.state !== 'done' ? `<circle cx="${c.x}" cy="${c.y}" r="14" fill="none" stroke="${col}" stroke-width="2"><animate attributeName="r" values="10;20;10" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="2s" repeatCount="indefinite"/></circle>` : '') +
+        `<circle class="dot" cx="${c.x}" cy="${c.y}" r="10" fill="${col}" stroke="#2b2118" stroke-width="2"/>` +
+        `<text x="${c.x}" y="${c.y + 3.5}" font-size="9" font-weight="900" fill="#fff" text-anchor="middle">${pr.solved}/${pr.total}</text>` +
+        `<text x="${c.x - 14}" y="${c.y + 26}" font-size="13" font-weight="800" fill="#2b2118" stroke="#fdf3e1" stroke-width="3" paint-order="stroke" text-anchor="middle">${c.name}</text></g>`;
+    });
+    svg.innerHTML = h;
+    svg.querySelectorAll('.commune').forEach(g => g.addEventListener('click', () => openCommune(g.dataset.id)));
+    const all = M.communes.filter(c => DATA[c.id]).reduce((a, c) => { const p = communeProgress(c.id); a.s += p.solved; a.t += p.total; return a; }, { s: 0, t: 0 });
+    $('#map-progress').textContent = `Communes ouvertes : ${unlockedSet().length} / ${M.communes.length} · Enquêtes résolues : ${all.s} / ${all.t}`;
+  }
+  buildMap();
+
+  function markSelected(id) {
+    document.querySelectorAll('.commune').forEach(g => {
+      const d = g.querySelector('.dot'), st = g.dataset.state;
+      if (st === 'todo' || st === 'doing' || st === 'done') return;
+      d.setAttribute('fill', g.dataset.id === id ? '#f4a300' : COL[st]);
+    });
+  }
+
+  function openCommune(id) {
+    const c = M.communes.find(x => x.id === id), card = $('#commune-card');
+    markSelected(id);
+    const n = N_ENQ, sc = solvedCount(id), pl = PLAYABLE[id] || 0;
+    if (!isUnlocked(id)) {
+      const opens = (NB[id] || []).map(nameOf).join(', ');
+      card.innerHTML = `<h2>🔒 ${c.name}</h2><p>Commune verrouillée. Termine les enquêtes d'une commune voisine pour l'ouvrir : <b>${opens}</b>.</p>` +
+        '<div class="row"><button class="btn" id="cc-close">Fermer</button></div>';
+    } else {
+      card.innerHTML = `<h2>${c.name}</h2><p><b>${n} enquêtes</b> · ${sc} résolue${sc > 1 ? 's' : ''} · ` +
+        `${pl ? pl + ' jouable' + (pl > 1 ? 's' : '') : 'en préparation'}</p>` +
+        '<div class="row"><button class="btn" id="cc-close">Fermer</button><button class="btn primary" id="cc-go">Entrer dans la ville</button></div>';
+      card.querySelector('#cc-go').addEventListener('click', () => {
+        COMMUNE = getCommune(id); WORLD = COMMUNE.world; mode = 'hub'; selected = null; show('scene');
+      });
+    }
+    card.querySelector('#cc-close').addEventListener('click', () => { card.classList.add('hidden'); markSelected(null); });
+    card.classList.remove('hidden');
+  }
+
+  // ---------- Scène ----------
+  let scene = null, collapsed = false, toastTimer = null, lastUnlocked = [];
+  window.MK_debug = { scene: () => scene, world: () => WORLD, getCommune }; // pour les tests
+
+  function enterScene() {
+    if (scene && scene.world !== WORLD) scene.setWorld(WORLD);
+    if (!scene) {
+      scene = new MK_Scene($('#scene'), WORLD);
+      scene.onTap = onTap;
+      $('#btn-zin').addEventListener('click', () => scene.zoomBy(1.6));
+      $('#btn-zout').addEventListener('click', () => scene.zoomBy(1 / 1.6));
+      $('#btn-scene-back').addEventListener('click', () => { if (mode === 'case') enterHub(); else show('map'); });
+      $('#btn-carnet').addEventListener('click', openCarnet);
+    }
+    requestAnimationFrame(() => {
+      scene.resize();
+      if (mode === 'case') enterCase(E.id);
+      else {
+        enterHub();
+        const k = 'anecdote_' + COMMUNE.id;
+        if (COMMUNE.anecdote && !save[k]) { save[k] = 1; persist(); openAnecdote(); }
+      }
+    });
+  }
+  function openAnecdote() {
+    modal(`<h2>Le saviez-vous ? · ${COMMUNE.name}</h2><p>${COMMUNE.anecdote}</p>`, [{ label: 'Voir les enquêtes', primary: true }]);
+  }
+
+  function overviewZoom() { return scene.vw / WORLD.W; }
+
+  // ----- Plan de la commune : les dossiers d'enquête -----
+  function pinsData() {
+    return COMMUNE.enquetes.map(c => ({ x: c.pin.x, y: c.pin.y, n: c.n, id: c.id, playable: !!c.playable, done: !!(save[c.id] && save[c.id].done) }));
+  }
+  function enterHub() {
+    mode = 'hub'; E = null; collapsed = false;
+    $('#btn-carnet').classList.add('hidden');
+    $('#scene-title').textContent = COMMUNE.name;
+    scene.setMarks([]); scene.setZone(null);
+    const pins = pinsData();
+    scene.setPins(pins, selected ? pins.find(p => p.id === selected) : null);
+    scene.flyTo(WORLD.W / 2, WORLD.H / 2, overviewZoom(), 500);
+    renderHubPanel();
+  }
+  function selectCase(id) {
+    selected = id;
+    const pins = pinsData(), p = pins.find(x => x.id === id);
+    scene.setPins(pins, p);
+    scene.flyTo(p.x, p.y, Math.max(scene.cam.z, overviewZoom() * 1.6), 500);
+    renderHubPanel();
+  }
+  function renderHubPanel() {
+    const p = $('#question-panel'), n = COMMUNE.enquetes.length, sc = solvedCount();
+    p.classList.remove('collapsed');
+    let h = `<div class="inner"><div class="phead"><span class="qnum">${COMMUNE.name}</span>` +
+      `<span class="ctitle">${n} enquêtes · ${sc} résolue${sc > 1 ? 's' : ''}</span></div>`;
+    const c = selected && COMMUNE.enquetes.find(x => x.id === selected);
+    if (c) {
+      h += `<p class="qtext"><b>Enquête ${c.n}${c.titre ? ' : ' + c.titre : ''}</b><br>` +
+        (c.pitch ? `${c.pitch}<br>` : '') + `<span style="opacity:.75">${c.playable ? caseStatus(c) : 'En préparation'}</span></p>`;
+      h += c.playable
+        ? `<div class="row"><button class="btn primary" id="hb-go">${save[c.id] && save[c.id].qi > 0 && !save[c.id].done ? 'Continuer' : (save[c.id] && save[c.id].done ? 'Revoir' : 'Commencer')}</button><button class="btn" id="hb-list">Toutes les enquêtes</button></div>`
+        : '<div class="row"><button class="btn" id="hb-list">Toutes les enquêtes</button></div>';
+    } else {
+      h += '<p class="qtext">Touche un dossier sur le plan, ou choisis ci-dessous.</p><div class="row">';
+      COMMUNE.enquetes.forEach(e => {
+        h += `<button class="btn${e.playable ? ' primary' : ''}" data-case="${e.id}" ${e.playable ? '' : 'style="opacity:.6"'}>${e.n}${e.playable && save[e.id] && save[e.id].done ? ' ✔' : ''}${e.playable ? '' : ' · bientôt'}</button>`;
+      });
+      if (COMMUNE.anecdote) h += '<button class="btn" id="hb-anec">Le saviez-vous ?</button>';
+      h += '</div>';
+    }
+    p.innerHTML = h + '</div>';
+    const go = p.querySelector('#hb-go'); if (go) go.addEventListener('click', () => enterCase(c.id));
+    const an = p.querySelector('#hb-anec'); if (an) an.addEventListener('click', openAnecdote);
+    const li = p.querySelector('#hb-list'); if (li) li.addEventListener('click', () => { selected = null; scene.setPins(pinsData(), null); renderHubPanel(); });
+    p.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => selectCase(b.dataset.case)));
+  }
+
+  // ----- Enquête -----
+  function enterCase(id) {
+    const c = COMMUNE.enquetes.find(x => x.id === id);
+    if (!c || !c.playable) return;
+    const fresh = mode !== 'case';
+    mode = 'case'; E = c.data; selected = id;
+    $('#btn-carnet').classList.remove('hidden');
+    $('#scene-title').textContent = `${COMMUNE.name} · Enquête ${c.n}`;
+    scene.setPins([]);
+    refreshMarks(); renderPanel();
+    if (fresh) scene.flyTo(c.pin.x, c.pin.y + 150, overviewZoom() * 2.2, 600);
+    const s = state();
+    if (!s.intro) { s.intro = true; persist(); openIntro(); }
+  }
+
+  function refreshMarks() {
+    const s = state();
+    scene.setMarks(s.found.map((id, i) => {
+      const t = E.questions[i] && E.questions[i].trail;
+      return { x: WORLD.hotspots[id].x, y: WORLD.hotspots[id].y, n: i + 1, trail: t, color: (E.trails && E.trails[t]) || TRAILC[t] };
+    }));
+  }
+
+  function toast(msg, kind, ms) {
+    const t = $('#toast');
+    t.textContent = msg; t.className = 'toast show' + (kind ? ' ' + kind : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = 'toast'; }, ms || 2600);
+  }
+
+  const MISS = ["Hmm… pas ici. Cherche encore.", "Intéressant, mais ce n'est pas la réponse.", "Ce n'est pas ça… regarde mieux !"];
+  let missN = 0;
+
+  function onTap(x, y) {
+    scene.ripple(x, y);
+    if (mode === 'hub') { const p = scene.hitPin(x, y); if (p) selectCase(p.id); return; }
+    const s = state();
+    if (s.done) return;
+    const id = scene.hitTest(x, y);
+    if (!id) return;
+    const Q = E.questions[s.qi];
+    if (Q.answers.includes(id)) {
+      s.found.push(id); s.qi++;
+      scene.setZone(null); refreshMarks();
+      toast('Bien vu ! ' + Q.ok, 'ok', 4200);
+      if (s.qi >= E.questions.length) {
+        const before = unlockedSet();
+        s.done = true; persist();
+        lastUnlocked = unlockedSet().filter(x => !before.includes(x)).map(nameOf);
+        renderPanel(); setTimeout(openEnd, 1600);
+      }
+      else { persist(); renderPanel(); }
+    } else if (Q.decoys && Q.decoys[id]) {
+      toast(Q.decoys[id], 'warn', 4200);
+    } else {
+      toast(MISS[missN++ % MISS.length], '', 2200);
+    }
+  }
+
+  function renderPanel() {
+    const p = $('#question-panel'), s = state(), n = E.questions.length;
+    p.classList.toggle('collapsed', collapsed);
+    if (s.done) {
+      scene.setZone(null);
+      p.innerHTML = `<div class="inner"><div class="phead"><span class="qnum">Enquête résolue ✔</span><span class="ctitle">${E.titre}</span></div>` +
+        '<p class="qtext">Bravo ! Les traits montrent le chemin de chaque personnage.</p>' +
+        '<div class="row"><button class="btn primary" id="pb-end">Revoir la solution</button><button class="btn" id="pb-hub">Autres enquêtes</button></div></div>';
+      p.querySelector('#pb-end').addEventListener('click', openEnd);
+      p.querySelector('#pb-hub').addEventListener('click', enterHub);
+      return;
+    }
+    const Q = E.questions[s.qi], hc = s.hints[s.qi] || 0;
+    let hints = '';
+    if (hc >= 1) hints += `<div class="hint">💡 ${Q.hint}</div>`;
+    if (hc >= 2) hints += '<div class="hint">🔶 Regarde dans le cercle orange.</div>';
+    p.innerHTML = `<div class="inner"><div class="phead" id="pb-head"><span class="qnum">Question ${s.qi + 1} / ${n}</span>` +
+      `<span class="ctitle">${E.titre}</span><span class="chev">${collapsed ? '▴' : '▾'}</span></div>` +
+      `<p class="qtext">${Q.q}</p>${hints}` +
+      `<div class="row"><button class="btn primary" id="pb-hint" ${hc >= 2 ? 'disabled' : ''}>Indice (${hc}/2)</button>` +
+      '<button class="btn" id="pb-help">Comment jouer</button></div></div>';
+    scene.setZone(hc >= 2 ? Q.zone : null);
+    p.querySelector('#pb-head').addEventListener('click', () => { collapsed = !collapsed; renderPanel(); });
+    p.querySelector('#pb-hint').addEventListener('click', () => {
+      s.hints[s.qi] = Math.min(2, hc + 1); persist(); renderPanel();
+      if (s.hints[s.qi] === 2) scene.flyTo(Q.zone.x, Q.zone.y, Math.max(scene.cam.z, Math.min(scene.vw, scene.vh) / (Q.zone.r * 2.6)), 700);
+    });
+    p.querySelector('#pb-help').addEventListener('click', openHelp);
+  }
+
+  function openIntro() {
+    modal(`<h2>${E.titre}</h2><p>${E.intro}</p>`, [{ label: 'Comment jouer', fn: () => openHelp() }, { label: 'Commencer', primary: true }]);
+  }
+  function openHelp() {
+    modal('<h2>Comment jouer</h2>' +
+      '<p>👆 <b>Glisse un doigt</b> pour te déplacer dans la ville.</p>' +
+      '<p>🤏 <b>Pince avec deux doigts</b> pour zoomer (sur ordinateur : molette ou boutons + et −). Zoome bien : les visages, les lunettes et les tenues t\'aident à reconnaître les gens.</p>' +
+      '<p>🔎 <b>Touche un personnage ou un objet</b> pour répondre à la question.</p>' +
+      "<p>Les mêmes personnes apparaissent plusieurs fois dans la ville, à différents moments de la journée : suis-les pour reconstituer l'histoire. Les traits en pointillés gardent la trace de ton chemin.</p>" +
+      '<p>📒 Le carnet garde tes découvertes.</p>', [{ label: 'Compris', primary: true }]);
+  }
+  function openEnd() {
+    const news = lastUnlocked.length
+      ? `<p style="background:#d8f3dc;border:2px solid #2a9d8f;border-radius:10px;padding:8px 10px">🔓 <b>Nouvelles communes ouvertes :</b> ${lastUnlocked.join(', ')} !</p>` : '';
+    modal(`<h2>Enquête résolue !</h2><p>${E.fin}</p>${news}`,
+      [{ label: 'Voir la ville' }, lastUnlocked.length
+        ? { label: 'Voir la carte', primary: true, fn: () => show('map') }
+        : { label: 'Autres enquêtes', primary: true, fn: enterHub }]);
+  }
+  function openCarnet() {
+    if (mode !== 'case') return;
+    const s = state();
+    let h = `<h2>Carnet d'enquête</h2><p style="opacity:.75">${E.titre} — ${caseStatus(COMMUNE.enquetes.find(c => c.id === E.id))}</p>`;
+    if (!s.found.length) h += '<p>Aucune découverte pour le moment.</p>';
+    s.found.forEach((id, i) => {
+      h += `<div class="carnet-item"><span class="n">${i + 1}</span><span class="t">${E.questions[i].ok}</span>` +
+        `<button class="btn" data-see="${id}">Voir</button></div>`;
+    });
+    const box = modal(h, [{ label: 'Recommencer l\'enquête', keep: true, fn: confirmReset }, { label: 'Fermer', primary: true }]);
+    box.querySelectorAll('[data-see]').forEach(b => b.addEventListener('click', () => {
+      closeModal(); const hs = WORLD.hotspots[b.dataset.see]; scene.flyTo(hs.x, hs.y, 3, 700);
+    }));
+  }
+  function confirmReset() {
+    modal("<h2>Recommencer ?</h2><p>Tes découvertes de cette enquête seront effacées.</p>",
+      [{ label: 'Annuler' }, { label: 'Recommencer', primary: true, fn: () => {
+        delete save[E.id]; state().intro = true; persist(); refreshMarks(); renderPanel(); openIntro();
+      } }]);
+  }
+})();
