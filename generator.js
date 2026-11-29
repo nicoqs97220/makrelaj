@@ -145,7 +145,7 @@ window.MK_buildCommune = function (cfg) {
   const placeC = [pl.x + pl.w / 2, pl.y + pl.h / 2];
   if (!churchAtSea) {
     const cw = Math.min(240, pl.w - 30), cd = Math.min(190, pl.h * 0.55);
-    add({ type: 'church', x: placeC[0] - cw / 2, y: pl.y + 10, w: cw, d: cd, h: 62, roof: '#8a8f96', wall: '#fff2d9', shut: '#3b6e8f', doorAt: 0.5, sy: pl.y + 10 + cd });
+    add({ type: F.culte === 'mosquee' ? 'mosque' : 'church', x: placeC[0] - cw / 2, y: pl.y + 10, w: cw, d: cd, h: 62, roof: F.culte === 'mosquee' ? '#e9e4d8' : '#8a8f96', wall: '#fff2d9', shut: '#3b6e8f', doorAt: 0.5, sy: pl.y + 10 + cd });
     add({ type: 'bubble', x: placeC[0], y: pl.y + cd + 32, text: churchLieu ? churchLieu.l : 'Église', sy: pl.y + cd + 20 });
   }
   const FRUITS = ['#f28c28', '#f4c430', '#7cb342', '#d62828', '#8d6e63', '#ff7043'];
@@ -216,6 +216,7 @@ window.MK_buildCommune = function (cfg) {
         }
         break;
       }
+      case 'fusee': { const s = take('morne'); if (s) { add({ type: 'rocket', x: s[0], y: s[1], label: l.l }); p = s; } break; }
       case 'phare': { const s = take('cote') || take('morne'); if (s) { add({ type: 'lighthouse', x: s[0], y: s[1], label: l.l }); p = s; } break; }
       case 'rocher': { const s = take(z) || take('morne'); if (s) { add({ type: 'rock', x: s[0], y: s[1], w: 140, h: 100, label: l.l }); p = s; } break; }
       case 'ilet': { const s = take('mer'); if (s) { g({ type: 'islet', x: s[0], y: s[1], r: 70, bb: [s[0] - 90, s[1] - 70, s[0] + 90, s[1] + 70] }); add({ type: 'bubble', x: s[0], y: s[1] + 52, text: l.l }); if (l.tombolo) { const c0 = P((side === 'ouest' || side === 'est') ? s[1] : s[0], S); g({ type: 'path', x1: c0[0], y1: c0[1], x2: s[0], y2: s[1], w: 24, color: '#f3e2b3' }); } p = s; } break; }
@@ -336,9 +337,9 @@ window.MK_buildCommune = function (cfg) {
   if (side && BEACH) for (let k = 0; k < 24; k++) spots.push(P(R(60, LEN - 60), S + R(14, BEACH - 10)));
   const keyPos = [];
   const lieuxNamed = lieux.map((l, i) => lieuxPos[i] ? { label: l.l, x: lieuxPos[i][0], y: lieuxPos[i][1] } : null).filter(Boolean);
-  const communeName = ((window.MK_MARTINIQUE && MK_MARTINIQUE.communes.find(c => c.id === cfg.id)) || {}).name || cfg.name || cfg.id;
+  const communeName = cfg.name || ((window.MK_MARTINIQUE && MK_MARTINIQUE.communes.find(c => c.id === cfg.id)) || {}).name || cfg.id;
   const gen = window.MK_genEnquetes
-    ? MK_genEnquetes({ id: cfg.id, name: communeName, W, H, rng, R, RI, add, g, hotspots, spots, lieux: lieuxNamed, keyPos })
+    ? MK_genEnquetes({ id: cfg.id, name: communeName, W, H, rng, R, RI, add, g, hotspots, spots, lieux: lieuxNamed, keyPos, faune: cfg.faune, legende: cfg.legende })
     : { enquetes: [] };
   const pinAvoid = lieuxPos.filter(Boolean).concat(keyPos);
   const okPerson = (x, y) => x > 10 && x < W - 10 && y > 40 && y < H - 10 && pinAvoid.every(p => Math.hypot(p[0] - x, p[1] - y) > 70);

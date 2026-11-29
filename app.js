@@ -1,12 +1,15 @@
 // Makrelaj — prototype : écrans, carte, plan de la commune, carnet d'enquête, sauvegarde.
 (function () {
   const KEY = 'makrelaj_proto_v1';
-  const DATA = {}; MK_COMMUNES_DATA.forEach(d => { DATA[d.id] = d; });
+  // Tous les territoires : Martinique + autres (js\territoires.js). Les identifiants de communes sont uniques.
+  const EXTRA = window.MK_TERRITOIRES_EXTRA || {};
+  const ALL_DATA = MK_COMMUNES_DATA.concat(...Object.values(EXTRA).map(t => t.data));
+  const DATA = {}; ALL_DATA.forEach(d => { DATA[d.id] = d; });
   const CACHE = {};
   // Une commune = son plan (world) + ses enquêtes. Fort-de-France a son plan dessiné à la main.
   function getCommune(id) {
     if (CACHE[id]) return CACHE[id];
-    const d = DATA[id], name = MK_MARTINIQUE.communes.find(c => c.id === id).name;
+    const d = DATA[id], name = d.name || MK_MARTINIQUE.communes.find(c => c.id === id).name;
     let world;
     if (id === 'fdf') {
       world = MK_FDF;
@@ -49,9 +52,10 @@
   function show(name) {
     document.querySelectorAll('.screen').forEach(el => el.classList.toggle('active', el.id === 'screen-' + name));
     if (name === 'map') { buildMap(); $('#commune-card').classList.add('hidden'); }
+    if (name === 'territoires') buildTerritoires();
     if (name === 'scene') enterScene();
   }
-  $('#btn-play').addEventListener('click', () => show('map'));
+  $('#btn-play').addEventListener('click', () => show('territoires'));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back)));
 
   // ---------- Fenêtre ----------
@@ -71,14 +75,17 @@
   function closeModal() { $('#modal').classList.add('hidden'); }
 
   // ---------- Carte de la Martinique ----------
-  const M = MK_MARTINIQUE;
+  const MQ_MAP = { viewBox: MK_MARTINIQUE.viewBox, paths: [MK_MARTINIQUE.path], proj: MK_MARTINIQUE.proj, communes: MK_MARTINIQUE.communes, labels: [] };
+  const TERS = Object.assign({ martinique: { code: 'mq', name: 'Martinique', map: MQ_MAP, data: MK_COMMUNES_DATA, start: 'fdf', couleur: '#d62828', accroche: 'Fort-de-France, la Pelée et 34 communes', faune: null } }, EXTRA);
+  let TER = TERS.martinique, M = TER.map;
+  const TER_OF = {}; Object.values(TERS).forEach(t => t.data.forEach(d => { TER_OF[d.id] = t; }));
   // ---------- Avancement et verrouillage des communes ----------
   // On commence à Fort-de-France. Une commune s'ouvre quand une commune VOISINE est terminée
   // (toutes ses enquêtes jouables résolues) : le jeu s'étend autour de Fort-de-France.
   // Test : ajouter ?test=1 à l'adresse pour tout ouvrir.
   const COL = { todo: '#d62828', doing: '#f4a300', done: '#2a9d8f', soon: '#fdf3e1', locked: '#8d877c' };
   const N_ENQ = 10; // enquêtes par commune (toutes jouables)
-  const PLAYABLE_IDS = {}; MK_COMMUNES_DATA.forEach(d => { PLAYABLE_IDS[d.id] = Array.from({ length: N_ENQ }, (_, i) => d.id + (i + 1)); });
+  const PLAYABLE_IDS = {}; ALL_DATA.forEach(d => { PLAYABLE_IDS[d.id] = Array.from({ length: N_ENQ }, (_, i) => d.id + (i + 1)); });
   const PLAYABLE = {}; Object.keys(PLAYABLE_IDS).forEach(k => { PLAYABLE[k] = PLAYABLE_IDS[k].length; });
   const START = 'fdf', TEST_ALL = /[?&]test=1/.test(location.search) || location.hash === '#test';
   const NB = {
@@ -94,9 +101,10 @@
     rsalee: ['sluce', 'rpilote'], sluce: ['rpilote'], rpilote: ['vauclin', 'marin'], marin: ['vauclin', 'sanne'], vauclin: [], sanne: []
   };
   Object.keys(NB).forEach(a => NB[a].forEach(b => { NB[b] = NB[b] || []; if (!NB[b].includes(a)) NB[b].push(a); }));
+  Object.values(EXTRA).forEach(t => Object.assign(NB, t.nb));
   const nameOf = id => M.communes.find(c => c.id === id).name;
   function communeDone(id) { const ids = PLAYABLE_IDS[id]; return !!ids && ids.length > 0 && ids.every(e => save[e] && save[e].done); }
-  function isUnlocked(id) { return TEST_ALL || id === START || (NB[id] || []).some(communeDone); }
+  function isUnlocked(id) { return TEST_ALL || id === START || id === (TER_OF[id] || {}).start || (NB[id] || []).some(communeDone); }
   const unlockedSet = () => M.communes.filter(c => isUnlocked(c.id)).map(c => c.id);
   function communeProgress(id) {
     const total = N_ENQ, solved = solvedCount(id);
@@ -111,19 +119,25 @@
     let h = '<defs><pattern id="waves" width="40" height="20" patternUnits="userSpaceOnUse">' +
       '<path d="M0 10 q10 -6 20 0 t20 0" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/></pattern></defs>';
     h += '<rect x="-300" y="-300" width="1040" height="1125" fill="url(#waves)"/>';
-    h += `<path d="${M.path}" fill="#86c46a" stroke="#2b2118" stroke-width="2.5" stroke-linejoin="round"/>`;
-    const [px, py] = M.proj(-61.165, 14.81), [cx, cy] = M.proj(-61.10, 14.705);
-    h += `<ellipse cx="${px}" cy="${py}" rx="34" ry="24" fill="#5f9e4a" stroke="#2b2118" stroke-width="1" stroke-dasharray="3 3"/>`;
-    h += `<text x="${px}" y="${py + 3}" font-size="9" text-anchor="middle" fill="#1f3d17" font-style="italic">Montagne Pelée</text>`;
-    h += `<ellipse cx="${cx}" cy="${cy}" rx="26" ry="18" fill="#6aa953" stroke="#2b2118" stroke-width="1" stroke-dasharray="3 3"/>`;
-    h += `<text x="${cx}" y="${cy + 3}" font-size="8" text-anchor="middle" fill="#1f3d17" font-style="italic">Pitons du Carbet</text>`;
-    h += '<text x="70" y="420" font-size="13" fill="rgba(255,255,255,.85)" font-style="italic">Mer des Caraïbes</text>';
-    h += '<text x="300" y="70" font-size="13" fill="rgba(255,255,255,.85)" font-style="italic" text-anchor="middle">Océan Atlantique</text>';
+    M.paths.forEach(d => { h += `<path d="${d}" fill="#86c46a" stroke="#2b2118" stroke-width="2.5" stroke-linejoin="round"/>`; });
+    $('#map-title').textContent = TER.name;
+    if (TER.code === 'mq') {
+      const [px, py] = M.proj(-61.165, 14.81), [cx, cy] = M.proj(-61.10, 14.705);
+      h += `<ellipse cx="${px}" cy="${py}" rx="34" ry="24" fill="#5f9e4a" stroke="#2b2118" stroke-width="1" stroke-dasharray="3 3"/>`;
+      h += `<text x="${px}" y="${py + 3}" font-size="9" text-anchor="middle" fill="#1f3d17" font-style="italic">Montagne Pelée</text>`;
+      h += `<ellipse cx="${cx}" cy="${cy}" rx="26" ry="18" fill="#6aa953" stroke="#2b2118" stroke-width="1" stroke-dasharray="3 3"/>`;
+      h += `<text x="${cx}" y="${cy + 3}" font-size="8" text-anchor="middle" fill="#1f3d17" font-style="italic">Pitons du Carbet</text>`;
+      h += '<text x="70" y="420" font-size="13" fill="rgba(255,255,255,.85)" font-style="italic">Mer des Caraïbes</text>';
+      h += '<text x="300" y="70" font-size="13" fill="rgba(255,255,255,.85)" font-style="italic" text-anchor="middle">Océan Atlantique</text>';
+    } else {
+      M.labels.forEach(l => { h += `<text x="${l.x}" y="${l.y}" font-size="${l.sea ? 13 : 9}" text-anchor="middle" fill="${l.sea ? 'rgba(255,255,255,.85)' : '#1f3d17'}" font-style="italic">${l.text}</text>`; });
+    }
     // Position du nom de chaque commune (décalages pour éviter les chevauchements)
     const LP = { grandriv: [-6, -7, 'end'], macouba: [0, -8, 'middle'], bpointe: [5, 11, 'start'], francois: [7, 3, 'start'],
       diamant: [0, 13, 'middle'], sluce: [0, 13, 'middle'], rpilote: [0, -8, 'middle'], marin: [7, 3, 'start'], mvert: [0, 13, 'middle'],
       lamentin: [7, 3, 'start'], ajoupa: [7, 3, 'start'] };
-    const lp = c => LP[c.id] || (c.x < 300 ? [7, 3, 'start'] : [-7, 3, 'end']);
+    const mapMidX = (M.W || 440) * (TER.code === 'mq' ? 0.68 : 0.55);
+    const lp = c => (TER.code === 'mq' && LP[c.id]) || (c.x < mapMidX ? [7, 3, 'start'] : [-7, 3, 'end']);
     const big = c => { const s = communeProgress(c.id).state; return s === 'todo' || s === 'doing' || s === 'done'; };
     M.communes.filter(c => !big(c)).forEach(c => {
       const st = communeProgress(c.id).state;
@@ -145,6 +159,18 @@
     svg.querySelectorAll('.commune').forEach(g => g.addEventListener('click', () => openCommune(g.dataset.id)));
     const all = M.communes.filter(c => DATA[c.id]).reduce((a, c) => { const p = communeProgress(c.id); a.s += p.solved; a.t += p.total; return a; }, { s: 0, t: 0 });
     $('#map-progress').textContent = `Communes ouvertes : ${unlockedSet().length} / ${M.communes.length} · Enquêtes résolues : ${all.s} / ${all.t}`;
+  }
+  // ---------- Choix du territoire ----------
+  function buildTerritoires() {
+    const list = $('#ter-list');
+    list.innerHTML = Object.entries(TERS).map(([k, t]) => {
+      const ids = t.data.map(d => d.id), solved = ids.reduce((s, id) => s + solvedCount(id), 0), tot = ids.length * N_ENQ;
+      const open = ids.filter(isUnlocked).length;
+      return `<button class="ter-card" data-ter="${k}" style="--c:${t.couleur || '#2a9d8f'}">` +
+        `<span class="ter-name">${t.name}</span><span class="ter-sub">${t.accroche || ''}</span>` +
+        `<span class="ter-stats">${ids.length} communes · ${tot} enquêtes · ${solved} résolue${solved > 1 ? 's' : ''} · ${open} ouverte${open > 1 ? 's' : ''}</span></button>`;
+    }).join('');
+    list.querySelectorAll('[data-ter]').forEach(b => b.addEventListener('click', () => { TER = TERS[b.dataset.ter]; M = TER.map; show('map'); }));
   }
   buildMap();
 

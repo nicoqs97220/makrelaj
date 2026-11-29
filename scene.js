@@ -497,12 +497,54 @@
       E(c, 0, -6, 6, 6, '#222', 1.2); C(c, 0, -15, 4.5, '#222', 1.2); poly(c, [-4, -17, -3, -22, -1, -18], '#222', 0.8); poly(c, [1, -18, 3, -22, 4, -17], '#222', 0.8);
       C(c, -1.6, -15.5, 0.9, '#f4c430', 0); C(c, 1.6, -15.5, 0.9, '#f4c430', 0);
       if (o.fish) { E(c, 7, -12, 4.5, 2, '#9aa3ab', 0.8); poly(c, [11, -12, 14, -14.5, 14, -9.5], '#9aa3ab', 0.6); }
+    } else if (o.kind === 'raton') { // raton laveur (Guadeloupe)
+      for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(-14 - k * 3.2, -6 + k * 0.6, 2.6, 0, 6.28); c.fillStyle = k % 2 ? '#3a3a3a' : '#a9a9a9'; c.fill(); }
+      L(c, [-6, -3, -6, 0], 1.6); L(c, [5, -3, 5, 0], 1.6);
+      E(c, 0, -6, 9, 4.6, '#8f8f8f', 1.3); C(c, 9, -8, 4.2, '#b5b5b5', 1.1);
+      R(c, 6.5, -9.5, 6, 2.4, '#222', 0); C(c, 13, -7.5, 1, INK, 0); poly(c, [6, -11, 7, -14, 9, -11.5], '#8f8f8f', 0.7);
+    } else if (o.kind === 'tangue') { // tangue (La Réunion)
+      E(c, 0, -5, 8, 5, '#6b5640', 1.2);
+      c.strokeStyle = '#d9cbb5'; c.lineWidth = 0.8; c.beginPath(); for (let a = 3.4; a < 6.2; a += 0.35) { c.moveTo(Math.cos(a) * 6, -5 + Math.sin(a) * 4); c.lineTo(Math.cos(a) * 9.5, -5 + Math.sin(a) * 6.5); } c.stroke();
+      poly(c, [6, -7, 14, -5, 6, -3], '#6b5640', 0.9); C(c, 7.5, -6, 0.8, INK, 0);
+      L(c, [-4, -1, -4, 1], 1.2); L(c, [3, -1, 3, 1], 1.2);
+    } else if (o.kind === 'agouti') { // agouti (Guyane)
+      L(c, [-6, -4, -7, 0], 1.6); L(c, [6, -4, 7, 0], 1.6);
+      E(c, 0, -7, 10, 5.5, '#a0703f', 1.3); E(c, 10, -10, 4.5, 3.4, '#a0703f', 1.1);
+      C(c, 9, -13.5, 1.6, '#a0703f', 0.8); C(c, 11.5, -10.5, 0.8, INK, 0);
+    } else if (o.kind === 'maki') { // maki (Mayotte)
+      c.beginPath(); c.moveTo(-6, -8); c.quadraticCurveTo(-22, -6, -20, -24); st(c, 5.4); c.beginPath(); c.moveTo(-6, -8); c.quadraticCurveTo(-22, -6, -20, -24); c.lineWidth = 3.6; c.strokeStyle = '#5a4636'; c.stroke();
+      L(c, [-4, -4, -5, 0], 1.6); L(c, [4, -4, 5, 0], 1.6);
+      E(c, 0, -9, 7, 6, '#8a7260', 1.3); C(c, 4, -17, 4.6, '#8a7260', 1.2);
+      E(c, 7.5, -16, 2.4, 1.8, '#3b2a1e', 0.6); C(c, 2.6, -18, 1.3, '#f4a300', 0.6); C(c, 5.6, -18, 1.3, '#f4a300', 0.6);
     } else if (o.kind === 'nid') {
       E(c, 0, -4, 16, 7, '#8b6b45', 1.4); E(c, 0, -5, 11, 4, '#5a4128', 0);
       E(c, -5, -6, 2.6, 2, '#ffffff', 0.7); E(c, 1, -7, 2.6, 2, '#ffffff', 0.7);
       E(c, 6, -6, 4, 2.2, '#9a7650', 0.8); C(c, 9, -7, 1.6, '#9a7650', 0.6);
     }
     c.restore();
+  };
+  // objet tenu dans la gueule d'un animal (fruit)
+  const _animal = O.animal;
+  O.animal = (c, o) => {
+    _animal(c, o);
+    if (o.fruit) { const dx = o.flip ? -1 : 1; C(c, o.x + dx * 16, o.y - 9, 3.2, o.fruit === true ? '#f28c28' : o.fruit, 0.9); }
+  };
+  O.mosque = (c, o) => {
+    O.building(c, Object.assign({}, o, { label: null }));
+    const cx = o.x + o.w / 2, rh = o.d - o.h;
+    c.beginPath(); c.arc(cx, o.y + rh * 0.55, o.w * 0.22, Math.PI, 0); c.closePath(); c.fillStyle = '#2a9d8f'; c.fill(); st(c, 1.6);
+    L(c, [cx, o.y + rh * 0.55 - o.w * 0.22, cx, o.y + rh * 0.55 - o.w * 0.22 - 10], 1.5); C(c, cx, o.y + rh * 0.55 - o.w * 0.22 - 12, 2.2, '#f4c430', 0.8);
+    const mx = o.x + o.w - 16;
+    R(c, mx, o.y - 50, 12, rh + 50 - 2, '#fffaf0', 1.5);
+    poly(c, [mx - 2, o.y - 50, mx + 6, o.y - 66, mx + 14, o.y - 50], '#2a9d8f', 1.3);
+    R(c, mx + 2, o.y - 30, 8, 6, '#3b6e8f', 0.8);
+  };
+  O.rocket = (c, o) => {
+    R(c, o.x - 34, o.y - 120, 10, 120, '#9aa3ab', 1.4); for (let y = o.y - 110; y < o.y; y += 16) L(c, [o.x - 34, y, o.x - 24, y + 10], 1, '#6d6d6d');
+    RR(c, o.x - 10, o.y - 110, 20, 104, 6, '#ffffff', 1.6); poly(c, [o.x - 10, o.y - 108, o.x, o.y - 134, o.x + 10, o.y - 108], '#ffffff', 1.6);
+    RR(c, o.x - 22, o.y - 60, 10, 56, 4, '#e9ecef', 1.3); RR(c, o.x + 12, o.y - 60, 10, 56, 4, '#e9ecef', 1.3);
+    R(c, o.x - 10, o.y - 70, 20, 6, '#3d6fa8', 0.8); text(c, 'A', o.x, o.y - 90, 9, '#3d6fa8');
+    sign(c, o.label, o.x, o.y + 12);
   };
   O.pump = (c, o) => { RR(c, o.x - 7, o.y - 26, 14, 26, 2, '#d62828', 1.4); R(c, o.x - 4, o.y - 22, 8, 6, '#ffffff', 0.8); L(c, [o.x + 7, o.y - 14, o.x + 12, o.y - 8, o.x + 11, o.y - 2], 1.4); };
   O.plate = (c, o) => { RR(c, o.x - 10, o.y - 5, 20, 8, 1.5, '#ffffff', 1.2); R(c, o.x - 10, o.y - 5, 3, 8, '#3d6fa8', 0); c.font = 'bold 4.5px system-ui'; c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('AB-972', o.x + 1.5, o.y - 1); };
@@ -701,6 +743,8 @@
       case 'bridge': return [o.x - o.w / 2 - 10, o.y - 70, o.x + o.w / 2 + 10, o.y + 40];
       case 'plane': return [o.x - 60, o.y - 45, o.x + 65, o.y + 45];
       case 'lighthouse': case 'turbine': return [o.x - 50, o.y - 125, o.x + 50, o.y + 30];
+      case 'rocket': return [o.x - 60, o.y - 150, o.x + 60, o.y + 30];
+      case 'mosque': return [o.x - 10, o.y - 80, o.x + o.w + 12, o.y + o.d + 12];
       default: return [o.x - 90, o.y - 100, o.x + 90, o.y + 40];
     }
   }
@@ -847,7 +891,7 @@
 
   Scene.prototype.setPins = function (p, sel) { this.pins = p || []; this.selectedPin = sel || null; this.dirty = true; };
   Scene.prototype.hitPin = function (wx, wy) {
-    const s = Math.max(15, 17 / this.cam.z);
+    const s = Math.max(14, 13 / this.cam.z);
     let best = null, bd = s * 1.6;
     for (const p of this.pins) { const d = Math.hypot(wx - p.x, wy - (p.y - s * 1.5)); if (d < bd) { bd = d; best = p; } }
     return best;
@@ -918,7 +962,7 @@
     }
     // Dossiers d'enquête (plan de la commune)
     for (const p of this.pins) {
-      const s = Math.max(15, 17 / z), cy = p.y - s * 1.5, col = p.done ? '#2a9d8f' : p.playable ? '#f4a300' : '#bdb5a6';
+      const s = Math.max(14, 13 / z), cy = p.y - s * 1.5, col = p.done ? '#2a9d8f' : p.playable ? '#f4a300' : '#bdb5a6';
       E(c, p.x, p.y, s * 0.6, s * 0.25, 'rgba(0,0,0,.25)', 0);
       poly(c, [p.x - s * 0.55, cy + s * 0.6, p.x, p.y, p.x + s * 0.55, cy + s * 0.6], col, Math.max(1.5, 1.6 / z));
       C(c, p.x, cy, s, col, Math.max(1.8, 2 / z));

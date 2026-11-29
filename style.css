@@ -41,6 +41,18 @@ html, body { height: 100%; background: var(--blue); color: var(--ink);
 .bar h1 { font-size: 18px; font-weight: 800; flex: 1; text-align: center; }
 .bar-space { width: 42px; }
 
+/* Choix du territoire */
+.ter-list { flex: 1; overflow: auto; padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(16px + var(--safe-b));
+  display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-content: start;
+  background: var(--sea); }
+.ter-card { text-align: left; border: 3px solid var(--ink); border-radius: 16px; background: var(--cream); color: var(--ink);
+  padding: 14px 16px 14px 20px; display: flex; flex-direction: column; gap: 4px; cursor: pointer;
+  box-shadow: 0 5px 0 var(--ink); border-left: 12px solid var(--c); font: inherit; }
+.ter-card:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.ter-name { font-size: 22px; font-weight: 900; color: var(--blue); }
+.ter-sub { font-size: 14px; }
+.ter-stats { font-size: 12px; font-weight: 700; opacity: .75; }
+
 /* Carte de la Martinique */
 #map-wrap { flex: 1; position: relative; background: var(--sea); overflow: hidden; }
 #map-svg { width: 100%; height: 100%; display: block; }

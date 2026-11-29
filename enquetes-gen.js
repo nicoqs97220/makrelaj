@@ -5,6 +5,8 @@
 // indices décrivant la tenue et l'endroit, et traits de trajet. Personnages fictifs.
 window.MK_genEnquetes = function (ctx) {
   const { id, name, W, H, rng, R, add, hotspots, lieux, keyPos } = ctx;
+  const LEG = Object.assign({ creature: 'la Diablesse', eau: 'Manman Dlo', portrait: 'une belle dame en blanc, au grand chapeau… et peut-être un sabot sous la robe', desc: 'robe blanche et grand chapeau de paille', look: null }, ctx.legende || {});
+  const CRE = LEG.creature, Cre = CRE[0].toUpperCase() + CRE.slice(1), EAU = LEG.eau;
   const pick = a => a[Math.floor(rng() * a.length)];
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -202,6 +204,30 @@ window.MK_genEnquetes = function (ctx) {
     };
   };
   T.chapardeur = (L) => {
+    const FA = ctx.faune;
+    if (FA) { // animal propre au territoire (raton laveur, tangue, agouti, maki…)
+      const own = character('f'), on = nameOf(F_NAMES);
+      const a = takeNear(L.x, L.y), b = takeFar(a, 150), c = takeFar(a, 200), d = takeFar(c, 250), e = takeFar(d, 250), f = takeAny();
+      put('own', own, a, { pose: 'armsup', expr: 'sad' });
+      add({ type: 'animal', kind: 'chien', x: b[0], y: b[1], sy: b[1] }); hs('chien', b[0], b[1] - 8, 20); add({ type: 'bubble', x: b[0] + 6, y: b[1] - 30, text: 'Zzz…', sy: b[1] + 1 });
+      add({ type: 'animal', kind: FA.kind, x: c[0], y: c[1], fruit: FA.fruit, sy: c[1] }); hs('ani_c', c[0], c[1] - 8, 18);
+      add({ type: 'animal', kind: FA.kind, x: d[0], y: d[1], flip: true, sy: d[1] }); hs('ani_d', d[0], d[1] - 8, 18);
+      add({ type: 'animal', kind: FA.kind, x: e[0], y: e[1], sy: e[1] }); add({ type: 'animal', kind: FA.kind, x: e[0] + 18, y: e[1] + 6, s: 0.6, sy: e[1] + 6 }); hs('fin', e[0] + 6, e[1] - 8, 20);
+      add({ type: 'animal', kind: 'chat', x: f[0], y: f[1], sy: f[1] }); hs('autre', f[0], f[1] - 8, 16);
+      const Nom = FA.nom[0].toUpperCase() + FA.nom.slice(1);
+      return {
+        titre: (() => { const fem = /^une /i.test(FA.nom), base = FA.nom.replace(/^(un|une) /i, ''); const art = /^[aeiouyéèêh]/i.test(base) ? "L'" : (fem ? 'La ' : 'Le '); return `${art}${base} ${fem ? 'chapardeuse' : 'chapardeur'}`; })(), trails: { ani: '#7f5539' },
+        intro: `Chaque jour, ${FA.vole} disparaissent de chez ${on}, près de « ${L.label} ». Le voisin accuse son chien… Mais à ${name}, ${FA.nom} rôde.`,
+        fin: `Ce n'était pas le chien, qui dormait, mais ${FA.nom} ! Il nourrissait ses petits. ${on} a tout compris… et a mis ${FA.vole} à l'abri.`,
+        questions: [
+          Q(`Trouve ${on} : ${FA.vole} ont disparu.`, ['own'], own, a, `${FA.vole[0].toUpperCase() + FA.vole.slice(1)} ont encore disparu !`),
+          Q(`Le voisin accuse son chien. Trouve le chien : est-il coupable ?`, ['chien'], null, b, 'Il dort profondément : innocent !'),
+          Q(`Trouve ${FA.nom} qui file avec ${FA.objet}.`, ['ani_c'], null, c, 'Le voleur !', { trail: 'ani', decoys: D({ autre: `C'est un chat, pas ${FA.nom}.`, ani_d: "C'est bien lui, mais plus tard : il n'a plus rien." }) }),
+          Q(`Trouve-le plus tard, les mains… les pattes vides.`, ['ani_d'], null, d, 'Le revoilà !', { trail: 'ani' }),
+          Q(`Où va-t-il ? Trouve sa cachette.`, ['fin'], null, e, FA.cachette, { trail: 'ani' })
+        ], pin: a
+      };
+    }
     const own = character('f'), on = nameOf(F_NAMES), chat = rng() < 0.4;
     const a = takeNear(L.x, L.y), b = takeFar(a, 150), c = takeFar(a, 200), d = takeFar(c, 250), e = takeFar(d, 250), f = takeAny();
     put('own', own, a, { pose: 'armsup', expr: 'sad' });
@@ -255,42 +281,42 @@ window.MK_genEnquetes = function (ctx) {
     kid.look.s = 0.78;
     const a = takeNear(L.x, L.y), b = takeFar(a, 250), c = takeFar(b, 250), d = takeFar(c, 200), e = takeFar(d, 250);
     put('kid_a', kid, a, { pose: 'hold', item: 'comb', expr: 'happy' });
-    put('kid_b', kid, b, { pose: 'talk', item: 'comb', expr: 'talk' }); bubble(b, 'Le peigne de Manman Dlo !', true);
+    put('kid_b', kid, b, { pose: 'talk', item: 'comb', expr: 'talk' }); bubble(b, `Le peigne de ${EAU} !`, true);
     put('own_c', own, c, { pose: 'look', expr: 'sad' });
     put('own_d', own, d, { pose: 'point', expr: 'happy' });
-    put('kid_e', kid, e, { pose: 'talk', item: 'comb', expr: 'happy' }); bubble(e, 'Pour toi, Manman Dlo !');
+    put('kid_e', kid, e, { pose: 'talk', item: 'comb', expr: 'happy' }); bubble(e, `Pour toi, ${EAU} !`);
     return {
-      titre: `Le peigne de Manman Dlo`, trails: { kid: kid.col[0], own: own.col[0] },
-      intro: `À ${name}, ${kn} a trouvé un peigne doré près de « ${L.label} ». Pour lui, c'est le peigne de Manman Dlo, la mère des eaux ! Mais à qui est-il vraiment ?`,
-      fin: `Le peigne appartenait à ${on}, qui l'avait perdu. ${kn} voulait le rendre à Manman Dlo ! ${on} l'a récupéré et lui a raconté la vraie légende de la mère des eaux.`,
+      titre: `Le peigne de ${EAU}`, trails: { kid: kid.col[0], own: own.col[0] },
+      intro: `À ${name}, ${kn} a trouvé un peigne doré près de « ${L.label} ». Pour lui, c'est le peigne de ${EAU} ! Mais à qui est-il vraiment ?`,
+      fin: `Le peigne appartenait à ${on}, qui l'avait perdu. ${kn} voulait le rendre à ${EAU} ! ${on} l'a récupéré et lui a raconté la vraie légende.`,
       questions: [
         Q(`Trouve ${kn} qui a trouvé le peigne doré.`, ['kid_a'], kid, a, 'Un peigne doré !', { trail: 'kid', decoys: D({ kid_b: "C'est bien lui, mais plus tard.", kid_e: "C'est bien lui, mais beaucoup plus tard." }) }),
-        Q(`Il raconte à tout le monde que c'est le peigne de Manman Dlo. Trouve-le.`, ['kid_b'], kid, b, '« Le peigne de Manman Dlo ! »', { trail: 'kid' }),
+        Q(`Il raconte à tout le monde que c'est le peigne de ${EAU}. Trouve-le.`, ['kid_b'], kid, b, '« Le peigne de ${EAU} ! »', { trail: 'kid' }),
         Q(`Quelqu'un cherche quelque chose par terre. Trouve cette personne.`, ['own_c'], own, c, `${on} a perdu… son peigne !`, { trail: 'own' }),
         Q(`Trouve ${on} un peu plus tard : elle a compris qui a son peigne.`, ['own_d'], own, d, 'Elle part à sa recherche !', { trail: 'own' }),
-        Q(`${kn} veut rendre le peigne à Manman Dlo ! Trouve-le vite.`, ['kid_e'], kid, e, 'Stop ! On rend le peigne à sa vraie propriétaire !', { trail: 'kid' })
+        Q(`${kn} veut rendre le peigne à ${EAU} ! Trouve-le vite.`, ['kid_e'], kid, e, 'Stop ! On rend le peigne à sa vraie propriétaire !', { trail: 'kid' })
       ], pin: a
     };
   };
   T.diablesse = (L) => {
-    const sc = character('h'), mk = character('f'), dia = { look: { skin: '#8d5a3b', dress: '#fefae0', hat: 'straw', hatColor: '#fdf0d5', hair: 'long', earrings: true }, desc: 'robe blanche et grand chapeau de paille' };
+    const sc = character('h'), mk = character('f'), dia = { look: LEG.look || { skin: '#8d5a3b', dress: '#fefae0', hat: 'straw', hatColor: '#fdf0d5', hair: 'long', earrings: true }, desc: LEG.desc };
     const sn = nameOf(M_NAMES);
     const a = takeNear(L.x, L.y), b = takeFar(a, 250), c = takeFar(b, 250), d = takeFar(c, 250), e = takeFar(d, 250);
-    put('sc', sc, a, { pose: 'armsup', expr: 'surprised' }); bubble(a, 'La Diablesse !!', true);
+    put('sc', sc, a, { pose: 'armsup', expr: 'surprised' }); bubble(a, `Ah ! ${Cre} !!`, true);
     put('dia_b', dia, b, { pose: 'walk', expr: 'happy' });
-    put('mk', mk, c, { pose: 'talk', expr: 'talk' }); bubble(c, 'La Diablesse est en ville !');
+    put('mk', mk, c, { pose: 'talk', expr: 'talk' }); bubble(c, `${Cre} est en ville !`);
     put('dia_d', dia, d, { pose: 'hold', item: 'bag', expr: 'happy' });
     put('dia_e', dia, e, { pose: 'talk', expr: 'happy' }); bubble(e, 'Répétition du carnaval !', true);
     crowd([e[0] + 34, e[1] + 6], { skin: '#4a2c1a', shirt: '#d62828', pants: '#f4c430', hat: 'balaclava' }, { pose: 'talk', expr: 'happy' });
     crowd([e[0] - 34, e[1] + 8], { skin: '#a86b45', dress: '#f4c430', hair: 'puff' }, { pose: 'talk', expr: 'happy' });
     return {
-      titre: `La Diablesse de ${name}`, trails: { dia: '#bfa980' },
-      intro: `${sn} jure avoir vu la Diablesse près de « ${L.label} » : une belle dame en blanc, au grand chapeau… et peut-être un sabot sous la robe ! Panique à ${name}.`,
-      fin: `La « Diablesse » répétait son costume pour le carnaval ! ${sn} a eu très peur pour rien… et toute la ville est invitée au défilé.`,
+      titre: `${Cre} de ${name}`, trails: { dia: '#bfa980' },
+      intro: `${sn} jure avoir vu ${CRE} près de « ${L.label} » : ${LEG.portrait} ! Panique à ${name}.`,
+      fin: `Ce « ${CRE} » répétait son costume pour le carnaval ! ${sn} a eu très peur pour rien… et toute la ville est invitée au défilé.`,
       questions: [
-        Q(`Trouve ${sn}, mort de peur.`, ['sc'], sc, a, '« La Diablesse !! »'),
+        Q(`Trouve ${sn}, mort de peur.`, ['sc'], sc, a, `« ${Cre} !! »`),
         Q(`Trouve la dame en blanc au grand chapeau.`, ['dia_b'], dia, b, 'La voilà… mais a-t-elle un sabot ?', { trail: 'dia', decoys: D({ dia_d: "C'est bien elle, mais plus tard.", dia_e: "C'est bien elle, mais beaucoup plus tard." }) }),
-        Q(`Trouve la makrel qui répand la nouvelle.`, ['mk'], mk, c, '« La Diablesse est en ville ! »'),
+        Q(`Trouve la makrel qui répand la nouvelle.`, ['mk'], mk, c, `« ${Cre} est en ville ! »`),
         Q(`Retrouve la dame en blanc qui fait une course.`, ['dia_d'], dia, d, 'Elle a un sac… de costume ?', { trail: 'dia' }),
         Q(`Où va-t-elle ? Trouve la vérité.`, ['dia_e'], dia, e, 'Une répétition du carnaval !', { trail: 'dia' })
       ], pin: a
@@ -364,13 +390,20 @@ window.MK_genEnquetes = function (ctx) {
 
   // ---------- 10 enquêtes pour cette commune ----------
   const order = shuffle(Object.keys(T)).slice(0, 10);
-  const enquetes = [];
+  const enquetes = [], pinsSoFar = [];
+  const nearestLieu = (x, y) => { let best = null, bd = 1e9; lieux.forEach(l => { const d = Math.hypot(l.x - x, l.y - y); if (d < bd) { bd = d; best = l; } }); return best; };
   order.forEach((tk, i) => {
     EID = id + (i + 1) + '_';
-    const L = lieux.length ? lieux[i % lieux.length] : { label: name, x: W / 2, y: H / 2 };
+    let L = lieux.length ? lieux[i % lieux.length] : { label: name, x: W / 2, y: H / 2 };
+    // dossiers bien répartis : si ce lieu est déjà pris par un dossier, partir d'un autre coin du plan
+    if (pinsSoFar.some(p => Math.hypot(p[0] - L.x, p[1] - L.y) < 260)) {
+      const far = pool.filter(p => okSpot(p) && pinsSoFar.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 260));
+      if (far.length) { const p = far[Math.floor(rng() * far.length)]; const nl = nearestLieu(p[0], p[1]); L = { label: nl && Math.hypot(nl.x - p[0], nl.y - p[1]) < 450 ? nl.label : `l'entrée de ${name}`, x: p[0], y: p[1] }; }
+    }
     const e = T[tk](L);
     e.id = id + (i + 1);
     enquetes.push({ id: e.id, n: i + 1, titre: e.titre, pitch: e.intro, pin: { x: e.pin[0], y: e.pin[1] - 34 }, playable: true, data: e, modele: tk });
+    pinsSoFar.push(e.pin);
   });
   return { enquetes };
 };

@@ -15,14 +15,22 @@
       <div class="logo">MAKRELAJ</div>
       <p class="tagline">Enquêtes, contes et milan aux Antilles</p>
       <button id="btn-play" class="btn primary big">Jouer</button>
-      <p class="proto-note">Version de test — Martinique</p>
+      <p class="proto-note">Version de test</p>
     </div>
   </section>
 
-  <section id="screen-map" class="screen">
+  <section id="screen-territoires" class="screen">
     <header class="bar">
       <button class="icon-btn" data-back="title" aria-label="Retour">‹</button>
-      <h1>Martinique</h1>
+      <h1>Choisis ton île</h1>
+      <span class="bar-space"></span>
+    </header>
+    <div id="ter-list" class="ter-list"></div>
+  </section>
+
+  <section id="screen-map" class="screen">    <header class="bar">
+      <button class="icon-btn" data-back="territoires" aria-label="Retour">‹</button>
+      <h1 id="map-title">Martinique</h1>
       <span class="bar-space"></span>
     </header>
     <div id="map-wrap">
@@ -65,6 +73,7 @@
 <script src="enquetes-gen.js"></script>
 <script src="generator.js"></script>
 <script src="communes-data.js"></script>
+<script src="territoires.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
