@@ -42,9 +42,11 @@ html, body { height: 100%; background: var(--blue); color: var(--ink);
 .bar-space { width: 42px; }
 
 /* Choix du territoire */
-.ter-list { flex: 1; overflow: auto; padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(16px + var(--safe-b));
-  display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-content: start;
-  background: var(--sea); }
+.ter-list { flex: 1; overflow: auto; background: var(--sea); display: flex; justify-content: center; }
+.ter-svg { width: 100%; max-width: 520px; height: auto; display: block; }
+.ter-island { cursor: pointer; }
+.ter-island:hover > rect:first-child, .ter-island:focus > rect:first-child { fill: rgba(255,255,255,.22); stroke: #fff; }
+.ter-island:focus { outline: none; }
 .ter-card { text-align: left; border: 3px solid var(--ink); border-radius: 16px; background: var(--cream); color: var(--ink);
   padding: 14px 16px 14px 20px; display: flex; flex-direction: column; gap: 4px; cursor: pointer;
   box-shadow: 0 5px 0 var(--ink); border-left: 12px solid var(--c); font: inherit; }

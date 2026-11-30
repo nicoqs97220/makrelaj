@@ -327,8 +327,8 @@ window.MK_genEnquetes = function (ctx) {
     const a = takeNear(L.x, L.y), b = takeFar(a, 250), c = takeFar(b, 250), d = takeFar(c, 250), e = takeFar(d, 200);
     put('fac', fac, a, { pose: 'hold', item: 'papers', expr: 'sad' }); bubble(a, 'Où est ce colis ?');
     put('wr_b', wr, b, { pose: 'carry', item: 'box', expr: 'surprised' });
-    put('wr_c', wr, c, { pose: 'look', item: 'box', expr: 'neutral' });
-    put('rc', rc, d, { pose: 'look', expr: 'sad' }); bubble(d, 'Mon colis…');
+    put('wr_c', wr, c, { pose: 'carry', item: 'box', expr: 'surprised' });
+    put('rc', rc, d, { pose: 'stand', expr: 'sad' }); bubble(d, 'Mon colis…');
     put('wr_e', wr, e, { pose: 'carry', item: 'box', expr: 'happy' }); put('rc_e', rc, beside(e), { pose: 'armsup', expr: 'happy' });
     return {
       titre: `Le colis égaré`, trails: { wr: wr.col[0] },

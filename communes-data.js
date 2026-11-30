@@ -71,7 +71,7 @@ window.MK_COMMUNES_DATA = [
       { titre: "Compère Lapin à la plage", pitch: "Compère Lapin a vendu le même transat à trois vacanciers : démêle l'arnaque.", l: 2, src: 'conte' }
     ] },
   { id: 'lamentin', seed: 9722, cote: 'mer', riviere: true, port: false,
-    lieux: [{ t: 'eglise', l: 'Église Saint-Laurent' }, { t: 'statue', l: 'Le lamantin', kind: 'lamantin' }, { t: 'marche', l: 'Marché couvert' }, { t: 'avion', l: 'Aéroport' }, { t: 'pont', l: 'Rivière Lézarde' }, { t: 'mangrove', l: 'Mangrove' }],
+    lieux: [{ t: 'eglise', l: 'Église Saint-Laurent' }, { t: 'statue', l: 'Le lamantin', kind: 'lamantin' }, { t: 'marche', l: 'Marché couvert' }, { t: 'avion', l: 'Aéroport' }, { t: 'mall', l: 'Centre commercial La Galleria' }, { t: 'pont', l: 'Rivière Lézarde' }, { t: 'mangrove', l: 'Mangrove' }],
     anecdote: "Le Lamentin doit son nom aux lamantins qui fréquentaient autrefois les berges de la Lézarde, la plus longue rivière de l'île (33 km). Une statue de lamantin trône devant la mairie.",
     enquetes: [
       { titre: "Qui a habillé le lamantin ?", pitch: "Un matin, la statue du lamantin porte un madras et des lunettes : trouve le farceur.", l: 1, src: 'potin' },
@@ -115,7 +115,7 @@ window.MK_COMMUNES_DATA = [
       { titre: "La cloche de Saint-Michel", pitch: "La cloche sonne à minuit sans sonneur : qui monte au clocher ?", l: 0, src: 'légende' }
     ] },
   { id: 'ducos', seed: 9726, cote: 'mer',
-    lieux: [{ t: 'eglise', l: 'Église de la Nativité' }, { t: 'mangrove', l: 'Pays Noyé' }, { t: 'habitation', l: 'Château Aubéry', z: 'morne' }, { t: 'bat', l: 'Chapelle des Trois-Ave', z: 'morne' }, { t: 'bat', l: 'Mairie' }, { t: 'plage', l: 'Baie de Génipa' }],
+    lieux: [{ t: 'eglise', l: 'Église de la Nativité' }, { t: 'mall', l: 'Centre commercial Génipa' }, { t: 'mangrove', l: 'Pays Noyé' }, { t: 'habitation', l: 'Château Aubéry', z: 'morne' }, { t: 'bat', l: 'Chapelle des Trois-Ave', z: 'morne' }, { t: 'bat', l: 'Mairie' }, { t: 'plage', l: 'Baie de Génipa' }],
     anecdote: "Jusqu'en 1855, Ducos s'appelait « Trou-au-Chat ». Le ministre Théodore Ducos avait d'abord refusé par lettre que la commune prenne son nom.",
     enquetes: [
       { titre: "Le chat du Trou-au-Chat", pitch: "Un chat roux suit tout le monde dans le bourg : à qui appartient-il ?", l: 4, src: 'histoire' },

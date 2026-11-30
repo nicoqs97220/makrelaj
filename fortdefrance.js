@@ -79,7 +79,10 @@ window.MK_FDF = (function () {
     fillBlock(ci, ri, { labels: LABELS[ci + ',' + ri] });
   }
   // Bande sud-ouest (près du front de mer)
-  fillRow(10, 110, 1700, 125, false); fillRow(10, 110, 1830, 125, true);
+  // Tours Lumina, au bord de la baie (repère que tout le monde connaît)
+  add({ type: 'tower', x: 12, y: 1790, w: 48, d: 150, h: 40, tall: 220, wall: '#8fc1e3', roof: '#2b4f81', sy: 1940 });
+  add({ type: 'tower', x: 66, y: 1800, w: 42, d: 140, h: 36, tall: 175, wall: '#a9d3ee', roof: '#2b4f81', label: 'Tours Lumina', sy: 1941 });
+  ground.push({ type: 'plaza', x: 5, y: 1700, w: 110, h: 255 });
 
   // Église (fictive) et son parvis
   ground.push({ type: 'lot', x: 200, y: 840, w: 330, h: 340 });
@@ -94,8 +97,8 @@ window.MK_FDF = (function () {
   fillRow(1252, 1410, 1010, 170, true);
 
   // Vieux fort (fictif)
-  add({ type: 'fort', x: 205, y: 1712, w: 320, h: 225, sy: 1712 });
-  bld(262, 1770, 150, 90, { roof: '#8a8f96', wall: '#e8e0d0', h: 30, label: 'Vieux fort', sy: 1860 });
+  add({ type: 'fort', x: 222, y: 1722, w: 290, h: 200, label: 'Fort Saint-Louis', sy: 1712 });
+  // (le fort dessine lui-même son donjon, sa garnison, ses canons et son drapeau)
   add({ type: 'tree', x: 460, y: 1880, r: 14 }); add({ type: 'tree', x: 250, y: 1905, r: 12 });
 
   // ---------- Marché ----------

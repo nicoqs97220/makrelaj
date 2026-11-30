@@ -10,6 +10,20 @@
 // vert : 0 à 1 (quantité de verdure) ; taille : petit | moyen | grand
 window.MK_buildCommune = function (cfg) {
   const F = Object.assign({ forme: 'cotier', mer: 'sud', taille: 'petit', vert: 0.5 }, cfg, (window.MK_COMMUNES_FORME || {})[cfg.id] || {});
+  // Identité visuelle de chaque île : maisons, toits, mer, sable, routes, arbres, véhicules, tenues.
+  const THEMES = {
+    mq: { roofs: ['#c0392b', '#2e7d5b', '#8a8f96', '#b5651d', '#3d6fa8', '#a0522d'], walls: ['#f6d365', '#9fd3c7', '#f7a8b8', '#fbe7c6', '#b8e0f6', '#f4b183', '#d5e8a4', '#ffffff'],
+      styles: [null, null, null, 'lambrequin'], sea: '#3f93c9', sand: '#f3e2b3', trees: [null, null, null, 'palm', 'flamboyant'] },
+    gp: { roofs: ['#8a8f96', '#3d6fa8', '#2e7d5b', '#e9e5dc', '#c0392b'], walls: ['#ffffff', '#f7c8d8', '#b8e0f6', '#fdf0a6', '#c7f0db', '#ffd6a5'],
+      styles: ['colonial', 'colonial', null, 'lambrequin'], sea: '#22b3c6', sand: '#fbf3dd', trees: ['palm', 'palm', null, 'flamboyant'] },
+    re: { roofs: ['#c0392b', '#2e7d5b', '#8a8f96', '#3d6fa8'], walls: ['#ffffff', '#fdf0a6', '#c7f0db', '#f7c8d8', '#b8e0f6'],
+      styles: ['lambrequin', 'lambrequin', 'lambrequin', null], sea: '#1f62a8', sand: '#6f6a66', land: '#6fa85a', trees: ['tamarin', 'filao', 'fougere', 'palm', null], bus: true },
+    gf: { roofs: ['#8a8f96', '#a0522d', '#6d6d6d', '#3d6fa8'], walls: ['#d5b48a', '#e8d5b5', '#9fd3c7', '#f4b183', '#ffffff'],
+      styles: ['stilts', 'stilts', null], sea: '#8f7d55', sand: '#c9a874', dirtColor: '#b5552a', land: '#5f9b48', trees: ['fromager', 'palm', null, null], carbet: true, pirogue: true },
+    yt: { roofs: ['#d9d4cb', '#c9c2b5', '#bdb5a6', '#e2ddd3'], walls: ['#ffffff', '#f7c8d8', '#c7f0db', '#fdf0a6', '#b8e0f6', '#ffd6a5'],
+      styles: ['cube', 'cube', 'cube', null], sea: '#17b5bf', sand: '#fff6e0', trees: ['baobab', 'palm', null, 'palm'], banga: true, mahorais: true }
+  };
+  const TH = THEMES[F.theme || 'mq'] || THEMES.mq;
   const W = 1400, H = 2000;
   const rng = MK_rng(cfg.seed || 1);
   const R = (a, b) => a + rng() * (b - a);
@@ -34,21 +48,22 @@ window.MK_buildCommune = function (cfg) {
   function road(sdPts, w, dirt) {
     const pts = []; for (let i = 0; i < sdPts.length; i += 2) { const p = P(sdPts[i], sdPts[i + 1]); pts.push(p[0], p[1]); }
     const xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2 === 1);
-    const rd = { type: 'roadpath', pts, w, dirt, bb: [Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w] };
+    const rd = { type: 'roadpath', pts, w, dirt, dirtColor: TH.dirtColor, bb: [Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w] };
     roads.push(rd); return rd;
   }
   function wiggle(s0, d0, s1, d1, amp, n) {
     const out = []; for (let k = 0; k <= n; k++) { const t = k / n; out.push(s0 + (s1 - s0) * t + (k && k < n ? Math.sin(t * 7 + s0) * amp : 0), d0 + (d1 - d0) * t); } return out;
   }
 
-  const ROOFS = ['#c0392b', '#2e7d5b', '#8a8f96', '#b5651d', '#3d6fa8', '#a0522d'];
-  const WALLS = ['#f6d365', '#9fd3c7', '#f7a8b8', '#fbe7c6', '#b8e0f6', '#f4b183', '#d5e8a4', '#ffffff'];
+  const ROOFS = TH.roofs;
+  const WALLS = TH.walls;
   const SHUT = ['#2e7d5b', '#3b6e8f', '#8b3a3a', '#2b4f81'];
   const buildings = [];
   function bld(x, y, w, d, o) {
     o = o || {};
     const h = o.h || Math.round(Math.max(20, Math.min(46, d * 0.38)));
-    const b = add(Object.assign({ type: 'building', x, y, w, d, h, roof: pick(ROOFS), wall: pick(WALLS), shut: pick(SHUT), doorAt: rng(), sy: y + d }, o));
+    const style = o.style !== undefined ? o.style : pick(TH.styles);
+    const b = add(Object.assign({ type: 'building', x, y, w, d, h: style === 'colonial' ? Math.max(h, 40) : h, roof: pick(ROOFS), wall: pick(WALLS), shut: pick(SHUT), doorAt: rng(), sy: y + d, style, tank: style === 'cube' && rng() < 0.4, rebar: style === 'cube' && rng() < 0.25 }, o));
     occ.push({ x, y, w, h: d }); buildings.push(b); return b;
   }
   function fillLot(r) { // remplit un îlot (rectangle monde) de maisons sur deux rangées
@@ -80,13 +95,13 @@ window.MK_buildCommune = function (cfg) {
   const d0 = !side ? DEP * 0.4 : dRoad + RW / 2;
 
   // Sol : terre verte plus ou moins boisée
-  g({ type: 'fill', x: 0, y: 0, w: W, h: H, fill: plaine ? '#c9d690' : F.vert > 0.7 ? '#7fb85e' : '#93c472' });
+  g({ type: 'fill', x: 0, y: 0, w: W, h: H, fill: plaine ? '#c9d690' : TH.land || (F.vert > 0.7 ? '#7fb85e' : '#93c472') });
   if (F.relief === 'pelee') g({ type: 'volcano', x: lateral ? W * 0.62 : W * 0.5, y: 10, w: 1000, h: 320, bb: [0, 0, W, 340] });
   if (side) {
-    const sea = RECT(0, 0, LEN, S); g(Object.assign({ type: 'sea' }, sea));
+    const sea = RECT(0, 0, LEN, S); g(Object.assign({ type: 'sea', color: TH.sea }, sea));
     if (falaise) g(Object.assign({ type: 'cliff' }, RECT(0, S, LEN, S + CLIFF)));
     else if (F.port) g(Object.assign({ type: 'quay' }, RECT(0, S, LEN, S + BEACH)));
-    else g(Object.assign({ type: 'beach', black: F.plage === 'noir' }, RECT(0, S, LEN, S + BEACH)));
+    else g(Object.assign({ type: 'beach', black: F.plage === 'noir', sand: TH.sand }, RECT(0, S, LEN, S + BEACH)));
     if (plaine) g(Object.assign({ type: 'mangrove' }, RECT(0, S - 60, LEN * 0.38, S + BEACH + 40)));
     occ.push(RECT(0, 0, LEN, S + BEACH + CLIFF));
   }
@@ -186,6 +201,18 @@ window.MK_buildCommune = function (cfg) {
   slot.campagne = slot.morne;
   slot.mer = slot.mer.map(([s, d]) => P(s, d)); slot.cote = slot.cote.map(([s, d]) => P(s, d));
   const used = [];
+  // un bâtiment nommé prend la forme qui le fait reconnaître
+  function landmarkType(b, l) {
+    const s = l.l || '';
+    if (/cathédrale de fer/i.test(s)) b.type = 'ironchurch';
+    else if (/temple/i.test(s)) b.type = 'temple';
+    else if (/mosquée/i.test(s)) b.type = 'mosque';
+    else if (/marché/i.test(s) || l.t === 'marche') { b.type = 'markethall'; b.h = Math.max(b.h, 30); }
+    else if (/centre commercial|galleria|destreland|génipa/i.test(s)) b.type = 'mall';
+    else if (/^tour |tours /i.test(s)) { b.type = 'tower'; b.tall = 150; }
+    if (b.type !== 'building') b.style = null;
+    return b;
+  }
   const take = z => {
     const L0 = slot[z] || [];
     while (L0.length) { const p = L0.shift(); if (used.every(u => Math.hypot(u[0] - p[0], u[1] - p[1]) > 170)) { used.push(p); return p; } }
@@ -209,13 +236,20 @@ window.MK_buildCommune = function (cfg) {
       case 'bat': case 'marche': case 'habitation': {
         if (l.z === 'morne' || l.z === 'campagne' || l.t === 'habitation') {
           const s = take('morne');
-          if (s) { const r = { x: s[0] - 65, y: s[1] - 75, w: 130, h: 75 }; bld(r.x, r.y, r.w, r.h, { h: 28, label: l.l, sy: s[1] }); if (l.t === 'habitation') for (let k = 1; k <= 3; k++) add({ type: 'tree', kind: 'palm', x: s[0] - 50 + k * 25, y: s[1] + 20 + k * 6, r: 13 }); p = s; }
+          if (s) { const r = { x: s[0] - 65, y: s[1] - 75, w: 130, h: 75 }; landmarkType(bld(r.x, r.y, r.w, r.h, { h: 28, label: l.l, sy: s[1] }), l); if (l.t === 'habitation') for (let k = 1; k <= 3; k++) add({ type: 'tree', kind: 'palm', x: s[0] - 50 + k * 25, y: s[1] + 20 + k * 6, r: 13 }); p = s; }
         } else {
           const b = labelPool.shift();
-          if (b) { b.label = l.l; b.h = Math.max(b.h, 30); p = [b.x + b.w / 2, b.y + b.d]; }
+          if (b) { b.label = l.l; b.h = Math.max(b.h, 30); landmarkType(b, l); p = [b.x + b.w / 2, b.y + b.d]; }
         }
         break;
       }
+      case 'tour': { // grande tour (ex. Tour Lumina) : remplace un immeuble du bourg
+        const b = labelPool.shift();
+        if (b) { b.type = 'tower'; b.label = l.l; b.tall = 150; b.wall = '#7fb3d5'; b.h = 40; p = [b.x + b.w / 2, b.y + b.d]; }
+        break;
+      }
+      case 'mall': { const s = take('morne'); if (s) { add({ type: 'mall', x: s[0] - 120, y: s[1] - 110, w: 240, d: 110, h: 40, label: l.l, sy: s[1] }); occ.push({ x: s[0] - 130, y: s[1] - 120, w: 260, h: 180 }); p = [s[0], s[1] + 20]; } break; }
+      case 'stade': { const s = take('morne'); if (s) { add({ type: 'stadium', x: s[0] - 100, y: s[1] - 70, w: 200, d: 130, label: l.l, sy: s[1] + 60 }); occ.push({ x: s[0] - 110, y: s[1] - 80, w: 220, h: 160 }); p = [s[0], s[1] + 60]; } break; }
       case 'fusee': { const s = take('morne'); if (s) { add({ type: 'rocket', x: s[0], y: s[1], label: l.l }); p = s; } break; }
       case 'phare': { const s = take('cote') || take('morne'); if (s) { add({ type: 'lighthouse', x: s[0], y: s[1], label: l.l }); p = s; } break; }
       case 'rocher': { const s = take(z) || take('morne'); if (s) { add({ type: 'rock', x: s[0], y: s[1], w: 140, h: 100, label: l.l }); p = s; } break; }
@@ -274,10 +308,33 @@ window.MK_buildCommune = function (cfg) {
   const nTrees = Math.round(60 + F.vert * 260);
   for (let k = 0, placed = 0; k < nTrees * 4 && placed < nTrees; k++) {
     const x = R(20, W - 20), y = R(30, H - 20), r = { x: x - 10, y: y - 30, w: 20, h: 30 };
-    if (!hit(r, 4) && !nearRoad(x, y, 14)) { add({ type: 'tree', x, y, r: R(11, 19), kind: rng() < 0.18 ? 'palm' : null, color: rng() < 0.08 ? '#d8452b' : null }); occ.push(r); placed++; }
+    if (!hit(r, 4) && !nearRoad(x, y, 14)) { add({ type: 'tree', x, y, r: R(11, 19), kind: (k => k === 'flamboyant' ? null : k)(pick(TH.trees)), color: rng() < 0.08 ? '#d8452b' : null }); occ.push(r); placed++; }
   }
   if (side && !falaise) for (let s = 60; s < LEN; s += R(150, 260)) { const p = P(s, S + BEACH * 0.6); if (!hit({ x: p[0] - 8, y: p[1] - 30, w: 16, h: 30 }, 2)) add({ type: 'tree', kind: 'palm', x: p[0], y: p[1], r: 14 }); }
   if (side) for (let k = 0; k < 3; k++) { const p = P(R(80, LEN - 80), S * R(0.2, 0.75)); add({ type: 'boat', x: p[0], y: p[1], color: pick(['#d62828', '#2a9d8f', '#f4c430', '#ffffff']), flip: rng() < 0.5 }); }
+
+  // ---------- Détails propres à chaque île ----------
+  if (TH.banga) buildings.forEach(b => { if (b.type === 'building' && b.w < 70 && !b.label && rng() < 0.18) { b.type = 'banga'; b.style = null; b.roof = '#a0522d'; } });
+  if (TH.bus) {
+    let nb = 0;
+    for (const rd of roads) {
+      if (rd.w < 40 || nb >= 3) continue;
+      const i = 2 * Math.floor(rng() * (rd.pts.length / 2 - 1)), ax = rd.pts[i], ay = rd.pts[i + 1], bx = rd.pts[i + 2], by = rd.pts[i + 3];
+      if (Math.hypot(bx - ax, by - ay) < 140) continue;
+      const x = (ax + bx) / 2, y = (ay + by) / 2;
+      add({ type: 'bus', x, y, dir: Math.abs(bx - ax) > Math.abs(by - ay) ? 'h' : 'v', flip: rng() < 0.5, sy: y + 12 }); nb++;
+    }
+  }
+  if (TH.carbet) {
+    let nc = 0;
+    for (let k = 0; k < 40 && nc < 4; k++) {
+      const x = R(80, W - 80), y = R(200, H - 120), r = { x: x - 30, y: y - 50, w: 64, h: 56 };
+      if (rectFree(r, 10)) { add({ type: 'carbet', x: x - 26, y, w: 52 }); occ.push(r); nc++; }
+    }
+  }
+  if (TH.pirogue) {
+    if (side) for (let k = 0; k < 3; k++) { const p = P(R(100, LEN - 100), S * R(0.55, 0.85)); add({ type: 'pirogue', x: p[0], y: p[1], color: pick(['#8b5a2b', '#2a9d8f', '#d62828']), flip: rng() < 0.5 }); }
+  }
 
   // ---------- Passants (tous différents) ----------
   const SKINS = ['#3b2416', '#4a2c1a', '#5c3a21', '#7a4a2a', '#8d5a3b', '#a86b45', '#c68e64', '#e0b48c'];
@@ -312,6 +369,10 @@ window.MK_buildCommune = function (cfg) {
       if (rng() < 0.08) p.s = 0.78;
       if (rng() < 0.16) { p.item = pick(['bag', 'coco', 'umbrella', 'phone', 'cane', 'baguette']); p.itemColor = pick(HATCOLS); }
       if (p.item === 'umbrella' && p.hat) p.item = 'phone';
+      if (TH.mahorais) { // tenues de Mayotte : salouva et kishali, kofia et kandzu, masque msindzano
+        if (woman) { p.pattern = pick(['flowers', 'dots', 'stripes', 'half']); p.patternColor = pick(['#ffffff', '#f4c430', '#d62828', '#06d6a0']); if (rng() < 0.6) { p.hat = 'headwrap'; p.hatColor = pick(HATCOLS); } if (rng() < 0.3) p.msindzano = true; }
+        else { if (rng() < 0.45) p.hat = 'kofia'; if (rng() < 0.3) { p.dress = '#fbfbf5'; p.pattern = null; } }
+      }
       p.expr = p.pose === 'talk' ? 'talk' : pick(['neutral', 'neutral', 'happy', 'happy', 'surprised', 'angry']);
       const sig = [p.dress || p.shirt, p.pants || '-', p.hat ? p.hat + (p.hatColor || p.capColor || '') : p.hair + (p.hairColor || ''), p.pattern || '-', p.sunglasses ? 'S' : p.glasses ? 'G' : '-'].join('|');
       const coarse = [p.dress || p.shirt, p.pants || '-', p.hat || p.hair].join('|');
@@ -362,7 +423,7 @@ window.MK_buildCommune = function (cfg) {
   // ---------- Enquêtes (dossiers sur le plan) ----------
   const enquetes = gen.enquetes;
 
-  const land = plaine ? '#c9d690' : F.vert > 0.7 ? '#7fb85e' : '#93c472', seaC = '#3f93c9';
+  const land = plaine ? '#c9d690' : TH.land || (F.vert > 0.7 ? '#7fb85e' : '#93c472'), seaC = TH.sea;
   const edges = { n: land, s: land, w: land, e: land };
   if (side) edges[{ sud: 's', nord: 'n', ouest: 'w', est: 'e' }[side]] = seaC;
   return { W, H, ground, objects, hotspots, enquetes, edges };

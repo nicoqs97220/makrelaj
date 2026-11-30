@@ -47,7 +47,7 @@
       const o = c[8] || {};
       return { id: c[0], name: c[1], seed: seed++, forme: c[4], mer: c[5], taille: c[6], vert: c[7], relief: o.relief, riviere: o.riviere, port: o.port, plage: o.plage,
         lieux: [{ t: 'eglise', l: opts.lieuCulte || 'Église' }].concat(parseLieux(o.lieux)), anecdote: o.a || opts.anecdoteDefaut(c[1]),
-        faune: opts.faune, legende: opts.legende, culte: opts.culte, enquetes: [] };
+        faune: opts.faune, legende: opts.legende, culte: opts.culte, theme: code, enquetes: [] };
     });
     return { code, name, map, data, start: opts.start, nb: neighbours(list), faune: opts.faune, couleur: opts.couleur, accroche: opts.accroche };
   }
@@ -62,7 +62,7 @@
   ];
   const GP = [
     ['gp_pap', 'Pointe-à-Pitre', -61.535, 16.24, 'ville', 'sud', 'grand', 0.3, { port: true, lieux: 'bat:Cathédrale de fer|marche:Marché de la Darse|bat:Mémorial ACTe|statue:Place de la Victoire', a: "À Pointe-à-Pitre, la cathédrale Saint-Pierre-et-Saint-Paul est surnommée la « cathédrale de fer » à cause de sa charpente métallique." }],
-    ['gp_abymes', 'Les Abymes', -61.50, 16.275, 'plaine', null, 'grand', 0.35, { lieux: 'avion:Aéroport Pôle Caraïbes|marche:Marché|champs:Champs de canne', a: "Les Abymes est la commune la plus peuplée de Guadeloupe." }],
+    ['gp_abymes', 'Les Abymes', -61.50, 16.275, 'plaine', null, 'grand', 0.35, { lieux: 'avion:Aéroport Pôle Caraïbes|stade:Stade René-Serge-Nabajoth|marche:Marché|champs:Champs de canne', a: "Les Abymes est la commune la plus peuplée de Guadeloupe." }],
     ['gp_gosier', 'Le Gosier', -61.49, 16.205, 'cotier', 'sud', 'moyen', 0.5, { lieux: 'ilet:Îlet du Gosier|phare:Phare de l\'îlet|plage:Plage de la Datcha', a: "Face au Gosier, un petit îlet porte un phare qu'on rejoint en barque." }],
     ['gp_sanne', 'Sainte-Anne', -61.38, 16.225, 'cotier', 'sud', 'moyen', 0.5, { lieux: 'plage:Plage de la Caravelle|yoles:Pêcheurs|marche:Marché', a: "Sainte-Anne est célèbre pour ses plages de sable blanc, comme celle de la Caravelle." }],
     ['gp_sfrancois', 'Saint-François', -61.27, 16.25, 'cotier', 'sud', 'moyen', 0.4, { port: true, lieux: 'rocher:Pointe des Châteaux|calvaire:Grande croix|yoles:Marina', a: "À l'extrême est de la Grande-Terre, la Pointe des Châteaux est surmontée d'une grande croix face à l'océan." }],
@@ -71,7 +71,7 @@
     ['gp_pcanal', 'Petit-Canal', -61.48, 16.38, 'cotier', 'ouest', 'petit', 0.5, { lieux: 'bat:Marches du souvenir|mangrove:Mangrove|champs:Canne', a: "À Petit-Canal, un grand escalier de pierre, les « Marches », est un lieu de mémoire." }],
     ['gp_plouis', 'Port-Louis', -61.53, 16.42, 'cotier', 'ouest', 'petit', 0.45, { lieux: 'plage:Plage du Souffleur|yoles:Pêcheurs', a: "La plage du Souffleur, à Port-Louis, est l'une des plus belles de la Grande-Terre." }],
     ['gp_abertrand', 'Anse-Bertrand', -61.51, 16.47, 'falaise', 'nord', 'petit', 0.45, { lieux: 'rocher:Pointe de la Grande Vigie|phare:Pointe nord', a: "La Pointe de la Grande Vigie, à Anse-Bertrand, est le point le plus au nord de la Guadeloupe." }],
-    ['gp_bmahault', 'Baie-Mahault', -61.59, 16.27, 'plaine', 'est', 'grand', 0.35, { lieux: 'pont:Pont de la Rivière Salée|mangrove:Mangrove|bat:Zone de Jarry', a: "Baie-Mahault est au bord de la Rivière Salée, le bras de mer qui sépare la Basse-Terre de la Grande-Terre." }],
+    ['gp_bmahault', 'Baie-Mahault', -61.59, 16.27, 'plaine', 'est', 'grand', 0.35, { lieux: 'mall:Centre commercial Destreland|pont:Pont de la Rivière Salée|mangrove:Mangrove|bat:Zone de Jarry', a: "Baie-Mahault est au bord de la Rivière Salée, le bras de mer qui sépare la Basse-Terre de la Grande-Terre." }],
     ['gp_lamentin', 'Lamentin', -61.635, 16.27, 'plaine', 'est', 'moyen', 0.55, { riviere: true, lieux: 'bat:Bains de Ravine Chaude|champs:Canne', a: "Au Lamentin, on se baigne dans les eaux chaudes de Ravine Chaude." }],
     ['gp_srose', 'Sainte-Rose', -61.70, 16.33, 'cotier', 'nord', 'moyen', 0.65, { lieux: 'ilet:Îlets Kahouanne|plage:Plage de Clugny|yoles:Pêcheurs', a: "Au large de Sainte-Rose, des îlets sauvages comme Kahouanne attirent plongeurs et tortues." }],
     ['gp_deshaies', 'Deshaies', -61.79, 16.305, 'cotier', 'ouest', 'petit', 0.75, { lieux: 'bat:Jardin botanique:morne|plage:Grande Anse|yoles:Pêcheurs', a: "Le bourg de Deshaies sert de décor à une célèbre série télévisée policière britannique." }],
@@ -98,7 +98,7 @@
   // ======================= LA RÉUNION =======================
   const RE_RINGS = [[[55.29, -20.92], [55.45, -20.87], [55.57, -20.89], [55.70, -20.98], [55.80, -21.12], [55.84, -21.25], [55.78, -21.36], [55.65, -21.39], [55.50, -21.36], [55.35, -21.28], [55.25, -21.15], [55.22, -21.03]]];
   const RE = [
-    ['re_sdenis', 'Saint-Denis', 55.45, -20.885, 'ville', 'nord', 'grand', 0.4, { lieux: 'bat:Mosquée Noor-e-Islam|bat:Jardin de l\'État|fort:Canons du Barachois|marche:Petit marché', a: "À Saint-Denis, cathédrale, mosquée, temple tamoul et pagode se trouvent à quelques rues les unes des autres." }],
+    ['re_sdenis', 'Saint-Denis', 55.45, -20.885, 'ville', 'nord', 'grand', 0.4, { lieux: 'bat:Mosquée Noor-e-Islam|bat:Jardin de l\'État|fort:Canons du Barachois|marche:Petit marché|stade:Stade de l\'Est|bat:Temple tamoul', a: "À Saint-Denis, cathédrale, mosquée, temple tamoul et pagode se trouvent à quelques rues les unes des autres." }],
     ['re_smarie', 'Sainte-Marie', 55.55, -20.90, 'plaine', 'nord', 'moyen', 0.5, { lieux: 'avion:Aéroport Roland-Garros|champs:Canne', a: "L'aéroport Roland-Garros, porte d'entrée de l'île, se trouve à Sainte-Marie." }],
     ['re_ssuzanne', 'Sainte-Suzanne', 55.61, -20.905, 'cotier', 'nord', 'petit', 0.7, { riviere: true, lieux: 'phare:Phare de Bel-Air|cascade:Cascade Niagara', a: "Le phare de Bel-Air, à Sainte-Suzanne, est le plus ancien phare de La Réunion." }],
     ['re_sandre', 'Saint-André', 55.65, -20.96, 'plaine', 'est', 'moyen', 0.6, { lieux: 'bat:Temple tamoul|champs:Canne|bat:Maison Valliamé', a: "Saint-André fête le Dipavali, la fête des lumières, avec un grand défilé." }],
@@ -109,7 +109,7 @@
     ['re_sphilippe', 'Saint-Philippe', 55.77, -21.355, 'cotier', 'sud', 'petit', 0.85, { relief: 'pelee', plage: 'noir', lieux: 'bat:Jardin des épices:morne|rocher:Grand Brûlé', a: "À Saint-Philippe, le Grand Brûlé est couvert de coulées de lave du Piton de la Fournaise." }],
     ['re_sjoseph', 'Saint-Joseph', 55.62, -21.375, 'cotier', 'sud', 'moyen', 0.8, { riviere: true, plage: 'noir', lieux: 'plage:Bassin de Manapany|pont:Rivière Langevin', a: "Saint-Joseph est surnommée la ville verte du Sud." }],
     ['re_pile', 'Petite-Île', 55.57, -21.355, 'cotier', 'sud', 'petit', 0.7, { lieux: 'ilet:Petite île|champs:Canne', a: "Petite-Île tient son nom d'un îlet rocheux, le seul au large de La Réunion." }],
-    ['re_spierre', 'Saint-Pierre', 55.48, -21.34, 'ville', 'sud', 'grand', 0.4, { port: true, lieux: 'marche:Marché couvert|plage:Plage du front de mer|yoles:Port', a: "Saint-Pierre est surnommée la capitale du Sud." }],
+    ['re_spierre', 'Saint-Pierre', 55.48, -21.34, 'ville', 'sud', 'grand', 0.4, { port: true, lieux: 'marche:Marché couvert|plage:Plage du front de mer|yoles:Port|stade:Stade Michel-Volnay', a: "Saint-Pierre est surnommée la capitale du Sud." }],
     ['re_tampon', 'Le Tampon', 55.52, -21.28, 'foret', null, 'moyen', 0.7, { lieux: 'bat:Route du volcan|champs:Plaine des Cafres', a: "Du Tampon part la route qui mène au volcan du Piton de la Fournaise." }],
     ['re_e2', 'L\'Entre-Deux', 55.47, -21.245, 'foret', null, 'petit', 0.85, { lieux: 'bat:Cases créoles|champs:Jardins', a: "L'Entre-Deux est réputée pour ses cases créoles colorées et fleuries." }],
     ['re_slouis', 'Saint-Louis', 55.41, -21.29, 'plaine', 'sud', 'moyen', 0.45, { riviere: true, lieux: 'bat:Usine sucrière|champs:Canne', a: "Saint-Louis est l'une des grandes communes de la canne à sucre." }],
@@ -157,7 +157,7 @@
     [[45.265, -12.77], [45.29, -12.775], [45.295, -12.805], [45.275, -12.81], [45.262, -12.795]]
   ];
   const YT = [
-    ['yt_mamoudzou', 'Mamoudzou', 45.225, -12.78, 'ville', 'est', 'grand', 0.45, { port: true, lieux: 'marche:Grand marché|yoles:Quai de la barge|bat:Mairie', a: "À Mamoudzou, la barge fait la navette entre Grande-Terre et Petite-Terre." }],
+    ['yt_mamoudzou', 'Mamoudzou', 45.225, -12.78, 'ville', 'est', 'grand', 0.45, { port: true, lieux: 'marche:Grand marché|yoles:Quai de la barge|bat:Mairie|stade:Stade de Cavani', a: "À Mamoudzou, la barge fait la navette entre Grande-Terre et Petite-Terre." }],
     ['yt_dzaoudzi', 'Dzaoudzi', 45.28, -12.785, 'cotier', 'ouest', 'petit', 0.5, { lieux: 'rocher:Rocher de Dzaoudzi|bat:Lac Dziani:morne', a: "Sur Petite-Terre, le lac Dziani occupe le cratère d'un ancien volcan." }],
     ['yt_pamandzi', 'Pamandzi', 45.28, -12.80, 'cotier', 'sud', 'petit', 0.45, { lieux: 'avion:Aéroport|plage:Plage de Moya', a: "L'aéroport de Mayotte se trouve à Pamandzi, sur Petite-Terre." }],
     ['yt_koungou', 'Koungou', 45.20, -12.735, 'cotier', 'est', 'moyen', 0.6, { lieux: 'plage:Plage|yoles:Pirogues', a: "Koungou s'étend le long du lagon, au nord de Mamoudzou." }],

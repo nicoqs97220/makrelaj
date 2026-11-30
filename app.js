@@ -161,16 +161,79 @@
     $('#map-progress').textContent = `Communes ouvertes : ${unlockedSet().length} / ${M.communes.length} · Enquêtes résolues : ${all.s} / ${all.t}`;
   }
   // ---------- Choix du territoire ----------
+  // Une carte marine : chaque île dessinée avec sa vraie silhouette, rangée par région du monde.
+  const OY = 212; // hauteur de la carte du monde au-dessus des îles
+  const TER_LAYOUT = [
+    { k: 'guadeloupe', n: 1, x: 12, y: OY + 58, w: 190, h: 200 }, { k: 'martinique', n: 2, x: 214, y: OY + 58, w: 172, h: 220 },
+    { k: 'guyane', n: 3, x: 70, y: OY + 352, w: 260, h: 230 },
+    { k: 'mayotte', n: 4, x: 22, y: OY + 666, w: 150, h: 170 }, { k: 'reunion', n: 5, x: 196, y: OY + 672, w: 190, h: 160 }
+  ];
+  // Petite carte du monde (contours très simplifiés) pour situer les îles : Amériques, Afrique, Madagascar
+  const WMAP = {
+    proj: (lon, lat) => [14 + (lon + 95) * 2.4, 44 + (28 - lat) * 2.4],
+    lands: [
+      [[-95, 28], [-97, 25], [-97, 21], [-94, 18.5], [-91, 18.6], [-90.3, 21], [-87, 21.5], [-88, 16], [-84, 15.5], [-83.5, 11], [-81, 9], [-79, 9.3], [-77.5, 8.5], [-75.5, 10.8], [-72, 12], [-70, 11.6], [-66, 10.6], [-62, 10.7], [-60.5, 8.5], [-57.5, 6], [-54, 5.8], [-52, 4.9], [-50.5, 2], [-49.5, -0.5], [-44.5, -2.4], [-40, -2.8], [-35.2, -5.3], [-34.9, -8], [-37, -11], [-39, -14], [-39.7, -19], [-41.5, -22.5], [-44.7, -23.4], [-48.5, -26], [-49, -32], [-71.5, -32], [-71.2, -24], [-70.2, -18.5], [-76, -14], [-79.5, -7], [-81, -4.5], [-80, -1], [-79, 1.5], [-77.5, 4], [-77.5, 7], [-79.5, 7.5], [-82, 8.2], [-85.5, 11], [-87.5, 13], [-91, 13.9], [-94.5, 16], [-95, 16]],
+      [[-84.9, 21.9], [-82, 23.1], [-79, 22.5], [-76, 21], [-74.2, 20.2], [-77.5, 19.9], [-80, 21.7], [-83, 21.4]],
+      [[-74.4, 19.9], [-72.5, 19.9], [-70, 19.7], [-68.4, 18.5], [-70.5, 18.2], [-71.6, 17.7], [-74.4, 18.3]],
+      [[-67.2, 18.5], [-65.6, 18.4], [-65.8, 17.95], [-67.2, 17.95]],
+      [[-17.2, 21], [-16.9, 15], [-15, 10.8], [-13.2, 8.6], [-11, 6.8], [-7.5, 4.4], [-2, 5], [2, 6.3], [5.5, 4.4], [8.8, 4], [9.6, 2], [9.2, -1], [12.2, -6], [13.3, -12], [11.8, -17.5], [14.5, -23], [16.5, -28.6], [17.8, -32], [28, -32], [32.5, -28.5], [35.5, -23.5], [35.3, -20], [40.4, -15.5], [40.5, -10.5], [39.2, -5], [41.5, -1.7], [46, 2], [49.5, 7], [51.2, 11.8], [44.5, 10.4], [43.3, 12.6], [41.5, 13.5], [39.5, 15.7], [37.3, 18.8], [36, 22.5], [35, 25], [34.6, 28], [-13, 28], [-16, 24]],
+      [[49.3, -12], [50.4, -15.4], [49.6, -17.3], [48.6, -20.5], [47.1, -24.9], [45.2, -25.6], [43.7, -23.4], [43.9, -20.6], [44.4, -17.2], [46.2, -15.7], [47.6, -14.3]],
+      [[42.6, 28], [42.8, 16.5], [43.4, 12.8], [45, 12.9], [52, 15.8], [55.4, 17.7], [59.8, 22.4], [60, 28]]
+    ],
+    labels: [['Amérique du Sud', -60, -14], ['Afrique', 18, 4], ['Madagascar', 47, -21], ['Océan Atlantique', -32, 10], ['Océan Indien', 72, -6]],
+    pins: { guadeloupe: [-61.5, 16.2, -26, -16], martinique: [-61, 14.6, 22, 10], guyane: [-53, 4, 0, 0], mayotte: [45.15, -12.8, -20, -10], reunion: [55.5, -21.1, 6, 6] }
+  };
+  function worldMap() {
+    const P = WMAP.proj, path = pts => 'M' + pts.map(p => P(p[0], p[1]).map(v => v.toFixed(1)).join(',')).join('L') + 'Z';
+    let h = '<rect x="8" y="34" width="384" height="164" rx="12" fill="#2f7fb3" stroke="rgba(255,255,255,.55)"/>';
+    h += '<text x="200" y="24" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">Où sont nos îles ?</text>';
+    const eq = P(-95, 0)[1];
+    h += `<line x1="10" y1="${eq}" x2="390" y2="${eq}" stroke="rgba(255,255,255,.35)" stroke-dasharray="3 5"/><text x="386" y="${eq - 3}" text-anchor="end" font-size="7.5" fill="rgba(255,255,255,.7)">équateur</text>`;
+    WMAP.lands.forEach(pts => { h += `<path d="${path(pts)}" fill="#c9b27c" stroke="#5a4a2a" stroke-width="1" stroke-linejoin="round"/>`; });
+    WMAP.labels.forEach(([t, lon, lat]) => {
+      const [x, y] = P(lon, lat), sea = /Océan/.test(t);
+      h += `<text x="${x}" y="${y}" text-anchor="middle" font-size="${sea ? 9 : 8.5}" font-style="${sea ? 'italic' : 'normal'}" font-weight="700" fill="${sea ? 'rgba(255,255,255,.85)' : '#5a4a2a'}">${t}</text>`;
+    });
+    TER_LAYOUT.forEach(c => {
+      const t = TERS[c.k], pin = WMAP.pins[c.k]; if (!t || !pin) return;
+      const [x, y] = P(pin[0], pin[1]), bx = x + pin[2], by = y + pin[3];
+      if (pin[2] || pin[3]) h += `<line x1="${x}" y1="${y}" x2="${bx}" y2="${by}" stroke="#fff" stroke-width="1"/>`;
+      h += `<circle cx="${x}" cy="${y}" r="2.2" fill="#fff"/>`;
+      h += `<g class="ter-island" data-ter="${c.k}" role="button" aria-label="${t.name}"><circle cx="${bx}" cy="${by}" r="8" fill="${t.couleur}" stroke="#fff" stroke-width="1.5"/>` +
+        `<text x="${bx}" y="${by + 3.2}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fff">${c.n}</text></g>`;
+    });
+    return h;
+  }
   function buildTerritoires() {
     const list = $('#ter-list');
-    list.innerHTML = Object.entries(TERS).map(([k, t]) => {
+    let h = `<svg class="ter-svg" viewBox="0 0 400 ${OY + 900}" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg">` +
+      '<defs><pattern id="twaves" width="40" height="20" patternUnits="userSpaceOnUse"><path d="M0 10 q10 -6 20 0 t20 0" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/></pattern></defs>' +
+      `<rect x="-50" y="-50" width="500" height="${OY + 1000}" fill="#3f93c9"/><rect x="-50" y="-50" width="500" height="${OY + 1000}" fill="url(#twaves)"/>`;
+    h += worldMap();
+    const region = (txt, y) => `<text x="200" y="${y}" text-anchor="middle" font-size="15" font-style="italic" font-weight="700" fill="rgba(255,255,255,.9)">${txt}</text>`;
+    h += region('Antilles · Mer des Caraïbes', OY + 36) + region('Amérique du Sud', OY + 336) + region('Océan Indien · près de Madagascar', OY + 650);
+    h += `<line x1="20" y1="${OY + 318}" x2="380" y2="${OY + 318}" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 6"/><line x1="20" y1="${OY + 626}" x2="380" y2="${OY + 626}" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 6"/>`;
+    TER_LAYOUT.forEach(c => {
+      const t = TERS[c.k]; if (!t) return;
       const ids = t.data.map(d => d.id), solved = ids.reduce((s, id) => s + solvedCount(id), 0), tot = ids.length * N_ENQ;
-      const open = ids.filter(isUnlocked).length;
-      return `<button class="ter-card" data-ter="${k}" style="--c:${t.couleur || '#2a9d8f'}">` +
-        `<span class="ter-name">${t.name}</span><span class="ter-sub">${t.accroche || ''}</span>` +
-        `<span class="ter-stats">${ids.length} communes · ${tot} enquêtes · ${solved} résolue${solved > 1 ? 's' : ''} · ${open} ouverte${open > 1 ? 's' : ''}</span></button>`;
-    }).join('');
-    list.querySelectorAll('[data-ter]').forEach(b => b.addEventListener('click', () => { TER = TERS[b.dataset.ter]; M = TER.map; show('map'); }));
+      const labH = 36, mh = c.h - labH;
+      h += `<g class="ter-island" data-ter="${c.k}" tabindex="0" role="button" aria-label="${t.name}">` +
+        `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="14" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.35)"/>` +
+        `<circle cx="${c.x + 16}" cy="${c.y + 16}" r="11" fill="${t.couleur}" stroke="#fff" stroke-width="2"/><text x="${c.x + 16}" y="${c.y + 20.5}" text-anchor="middle" font-size="12" font-weight="900" fill="#fff">${c.n}</text>` +
+        `<svg x="${c.x + 6}" y="${c.y + 6}" width="${c.w - 12}" height="${mh - 8}" viewBox="${t.map.viewBox}" preserveAspectRatio="xMidYMid meet">` +
+        t.map.paths.map(d => `<path d="${d}" fill="#86c46a" stroke="#2b2118" stroke-width="3" stroke-linejoin="round"/>`).join('') + '</svg>' +
+        `<rect x="${c.x + 8}" y="${c.y + c.h - labH}" width="${c.w - 16}" height="${labH - 6}" rx="9" fill="#fdf3e1" stroke="#2b2118" stroke-width="2"/>` +
+        `<rect x="${c.x + 8}" y="${c.y + c.h - labH}" width="8" height="${labH - 6}" rx="3" fill="${t.couleur || '#2a9d8f'}"/>` +
+        `<text x="${c.x + c.w / 2 + 4}" y="${c.y + c.h - labH + 14}" text-anchor="middle" font-size="13" font-weight="900" fill="#1d3557">${t.name}</text>` +
+        `<text x="${c.x + c.w / 2 + 4}" y="${c.y + c.h - labH + 26}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2b2118">${ids.length} communes · ${solved}/${tot} résolues</text>` +
+        '</g>';
+    });
+    list.innerHTML = h + '</svg>';
+    list.querySelectorAll('[data-ter]').forEach(g => {
+      const go = () => { TER = TERS[g.dataset.ter]; M = TER.map; show('map'); };
+      g.addEventListener('click', go);
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
   }
   buildMap();
 
@@ -350,21 +413,26 @@
       p.querySelector('#pb-hub').addEventListener('click', enterHub);
       return;
     }
-    const Q = E.questions[s.qi], hc = s.hints[s.qi] || 0;
+    // UN SEUL INDICE PAR ENQUÊTE (décision de NicosS) : on choisit à quelle question l'utiliser.
+    // Il montre le texte de l'indice ET entoure la zone. Au-delà : publicité (à venir).
+    const Q = E.questions[s.qi], used = s.hintQ != null, here = s.hintQ === s.qi;
     let hints = '';
-    if (hc >= 1) hints += `<div class="hint">💡 ${Q.hint}</div>`;
-    if (hc >= 2) hints += '<div class="hint">🔶 Regarde dans le cercle orange.</div>';
+    if (here) hints += `<div class="hint">💡 ${Q.hint}</div><div class="hint">🔶 Regarde dans le cercle orange.</div>`;
     p.innerHTML = `<div class="inner"><div class="phead" id="pb-head"><span class="qnum">Question ${s.qi + 1} / ${n}</span>` +
       `<span class="ctitle">${E.titre}</span><span class="chev">${collapsed ? '▴' : '▾'}</span></div>` +
       `<p class="qtext">${Q.q}</p>${hints}` +
-      `<div class="row"><button class="btn primary" id="pb-hint" ${hc >= 2 ? 'disabled' : ''}>Indice (${hc}/2)</button>` +
+      `<div class="row"><button class="btn primary" id="pb-hint" ${used ? 'disabled' : ''}>${used ? 'Indice utilisé' : 'Indice (1 pour toute l\'enquête)'}</button>` +
+      (used ? '<button class="btn" id="pb-pub">+ Indice (pub, bientôt)</button>' : '') +
       '<button class="btn" id="pb-help">Comment jouer</button></div></div>';
-    scene.setZone(hc >= 2 ? Q.zone : null);
+    scene.setZone(here ? Q.zone : null);
     p.querySelector('#pb-head').addEventListener('click', () => { collapsed = !collapsed; renderPanel(); });
     p.querySelector('#pb-hint').addEventListener('click', () => {
-      s.hints[s.qi] = Math.min(2, hc + 1); persist(); renderPanel();
-      if (s.hints[s.qi] === 2) scene.flyTo(Q.zone.x, Q.zone.y, Math.max(scene.cam.z, Math.min(scene.vw, scene.vh) / (Q.zone.r * 2.6)), 700);
+      if (s.hintQ != null) return;
+      s.hintQ = s.qi; persist(); renderPanel();
+      scene.flyTo(Q.zone.x, Q.zone.y, Math.max(scene.cam.z, Math.min(scene.vw, scene.vh) / (Q.zone.r * 2.6)), 700);
     });
+    const pub = p.querySelector('#pb-pub');
+    if (pub) pub.addEventListener('click', () => toast("Bientôt : regarder une courte publicité pour obtenir un indice de plus.", '', 3200));
     p.querySelector('#pb-help').addEventListener('click', openHelp);
   }
 
