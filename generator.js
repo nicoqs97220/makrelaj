@@ -150,7 +150,7 @@ window.MK_buildCommune = function (cfg) {
   roads.forEach(r => g(r));
 
   // ---------- Place du bourg : église, marché, kiosque ----------
-  const lieux = cfg.lieux || [], lieuxPos = [];
+  const lieux = (typeof MK_lieuxConnus === 'function') ? MK_lieuxConnus(cfg.id, cfg.lieux || []) : (cfg.lieux || []), lieuxPos = [];
   const churchLieu = lieux.find(l => l.t === 'eglise');
   const churchAtSea = churchLieu && churchLieu.mer && side;
   const iMid = Math.max(0, Math.floor(streetsS.length / 2) - 1);
