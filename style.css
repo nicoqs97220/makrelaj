@@ -114,3 +114,15 @@ html, body { height: 100%; background: var(--blue); color: var(--ink);
   font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid var(--ink); }
 .carnet-item .t { flex: 1; font-size: 14px; }
 .carnet-item .btn { padding: 6px 10px; font-size: 13px; }
+
+/* ---- Enquête du jour, série, défi des îles, saisons ---- */
+#daily-box { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin-bottom: 10px; }
+.daily-btn { line-height: 1.2; }
+.daily-btn small { font-weight: 400; opacity: .85; font-size: .75em; }
+.season-banner { background: rgba(255,255,255,.92); color: #1d3557; border-radius: 12px; padding: 8px 12px; text-align: center; border: 2px solid #ffd60a; }
+.title-stats { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.streak-pill { background: #fff; color: #1d3557; border: 2px solid #f4a300; border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: 15px; cursor: pointer; font-family: inherit; }
+.streak-pill.off { opacity: .55; filter: grayscale(1); }
+.streak-big { font-size: 22px; font-weight: 800; color: #e85d04; text-align: center; margin: 6px 0; }
+.daily-stats { font-size: 18px; font-weight: 700; text-align: center; }
+.share-pre { white-space: pre-wrap; background: #f1f5f9; border-radius: 10px; padding: 10px; font-size: 14px; font-family: inherit; text-align: left; }

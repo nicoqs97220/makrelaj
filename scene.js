@@ -1093,6 +1093,7 @@
     const vis = b => !(b[2] < v[0] || b[0] > v[2] || b[3] < v[1] || b[1] > v[3]);
     for (const g of this.world.ground) if (vis(g.bb)) G[g.type](c, g);
     for (const o of this.world.objects) if (vis(o.bb)) O[o.type](c, o);
+    if (window.MK_SAISON) for (const o of this.world.objects) if (o.type === 'building' && vis(o.bb)) MK_SAISON_DECO(c, o, MK_SAISON.id);
 
     if (this.zone) {
       c.setLineDash([14 / z, 9 / z]); C(c, this.zone.x, this.zone.y, this.zone.r, 'rgba(244,163,0,.12)', 0);

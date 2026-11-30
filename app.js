@@ -29,8 +29,10 @@
   let save = {};
   try { save = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { save = {}; }
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (_) { /* stockage indisponible */ } }
+  let DAILY = null, pendingCase = null; // enquête du jour en cours (sauvegarde séparée)
+  const skey = () => (DAILY && E && E.id === DAILY.caseId ? DAILY.key : E.id);
   function state(id) {
-    id = id || E.id;
+    id = id || skey();
     if (!save[id]) save[id] = { qi: 0, found: [], hints: {}, done: false, intro: false };
     return save[id];
   }
@@ -54,6 +56,7 @@
     if (name === 'map') { buildMap(); $('#commune-card').classList.add('hidden'); }
     if (name === 'territoires') buildTerritoires();
     if (name === 'scene') enterScene();
+    if (name === 'title') renderTitle();
   }
   $('#btn-play').addEventListener('click', () => show('territoires'));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(b.dataset.back)));
@@ -282,6 +285,7 @@
     requestAnimationFrame(() => {
       scene.resize();
       if (mode === 'case') enterCase(E.id);
+      else if (pendingCase) { const id = pendingCase; pendingCase = null; enterCase(id); }
       else {
         enterHub();
         const k = 'anecdote_' + COMMUNE.id;
@@ -300,7 +304,7 @@
     return COMMUNE.enquetes.map(c => ({ x: c.pin.x, y: c.pin.y, n: c.n, id: c.id, playable: !!c.playable, done: !!(save[c.id] && save[c.id].done) }));
   }
   function enterHub() {
-    mode = 'hub'; E = null; collapsed = false;
+    mode = 'hub'; E = null; collapsed = false; DAILY = null;
     $('#btn-carnet').classList.add('hidden');
     $('#scene-title').textContent = COMMUNE.name;
     scene.setMarks([]); scene.setZone(null);
@@ -391,13 +395,13 @@
         const before = unlockedSet();
         s.done = true; persist();
         lastUnlocked = unlockedSet().filter(x => !before.includes(x)).map(nameOf);
-        renderPanel(); setTimeout(openEnd, 1600);
+        renderPanel(); setTimeout(DAILY ? dailyDone : openEnd, 1600);
       }
       else { persist(); renderPanel(); }
     } else if (Q.decoys && Q.decoys[id]) {
-      toast(Q.decoys[id], 'warn', 4200);
+      dailyErr(s.qi); toast(Q.decoys[id], 'warn', 4200);
     } else {
-      toast(MISS[missN++ % MISS.length], '', 2200);
+      dailyErr(s.qi); toast(MISS[missN++ % MISS.length], '', 2200);
     }
   }
 
@@ -472,7 +476,113 @@
   function confirmReset() {
     modal("<h2>Recommencer ?</h2><p>Tes découvertes de cette enquête seront effacées.</p>",
       [{ label: 'Annuler' }, { label: 'Recommencer', primary: true, fn: () => {
-        delete save[E.id]; state().intro = true; persist(); refreshMarks(); renderPanel(); openIntro();
+        delete save[skey()]; state().intro = true; persist(); refreshMarks(); renderPanel(); openIntro();
       } }]);
   }
+
+  // ================= ENQUÊTE DU JOUR · SÉRIE DE JOURS · DÉFI DES ÎLES =================
+  // La même enquête pour tout le monde chaque jour (tirée de la date), partage WhatsApp sans dévoiler la solution.
+  const SITE = 'https://nicoqs97220.github.io/makrelaj/';
+  const ILE_EMO = { mq: '🌺', gp: '🦋', re: '🌋', gf: '🚀', yt: '🐢' };
+  const ileLabel = k => { const t = TERS[k]; return t ? (ILE_EMO[t.code] || '🏝️') + ' ' + t.name : ''; };
+  function dayNum() {
+    const d = new Date();
+    return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 10, 29)) / 86400000) + 1;
+  }
+  function dailyPick(n) {
+    const ids = ALL_DATA.map(d => d.id);
+    let h = Math.imul(n + 7, 2654435761) >>> 0;
+    for (let k = 0; k < 40; k++, h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0) {
+      const cid = ids[h % ids.length], c = getCommune(cid);
+      const e = c.enquetes[(h >>> 9) % c.enquetes.length];
+      if (e && e.playable) return { cid, caseId: e.id, titre: e.titre || '', name: c.name };
+    }
+    return { cid: 'fdf', caseId: 'fdf1', titre: '', name: 'Fort-de-France' };
+  }
+  const dsave = () => { save.daily = save.daily || {}; const n = dayNum(); return save.daily[n] || (save.daily[n] = { t0: 0, err: {} }); };
+  function dailyErr(qi) { if (!DAILY) return; const d = dsave(); d.err[qi] = (d.err[qi] || 0) + 1; persist(); }
+  function streak() { return save.streak || (save.streak = { n: 0, best: 0, last: 0, gel: 1 }); }
+  function streakAlive() { const s = streak(), gap = dayNum() - s.last; return s.n > 0 && (gap <= 1 || gap - 1 <= s.gel); }
+  function startDaily() {
+    const n = dayNum(), p = dailyPick(n), d = dsave();
+    DAILY = { n, key: 'daily_' + n, caseId: p.caseId, cid: p.cid };
+    if (!d.t0) { d.t0 = Date.now(); persist(); }
+    if (TER_OF[p.cid]) { TER = TER_OF[p.cid]; M = TER.map; }
+    COMMUNE = getCommune(p.cid); WORLD = COMMUNE.world; mode = 'hub'; selected = null; pendingCase = p.caseId;
+    show('scene');
+  }
+  function dailyDone() {
+    const d = dsave(), n = dayNum(), s = state();
+    if (!d.done) {
+      d.done = true; d.time = Math.round((Date.now() - d.t0) / 1000); d.hint = s.hintQ != null ? s.hintQ : -1; d.nq = E.questions.length;
+      const errs = Object.values(d.err).reduce((a, b) => a + b, 0);
+      d.pts = Math.max(100, 1000 - d.time * 2 - errs * 50 - (d.hint >= 0 ? 200 : 0));
+      const st = streak(), gap = n - st.last;
+      if (st.last !== n) {
+        if (st.last && gap === 1) st.n++;
+        else if (st.last && st.n && gap - 1 <= st.gel) { st.gel -= gap - 1; st.n++; d.gelUsed = gap - 1; }
+        else st.n = 1;
+        st.last = n; st.best = Math.max(st.best, st.n);
+        if (st.n % 7 === 0 && st.gel < 2) { st.gel++; d.gelWon = 1; }
+      }
+      save.ilePts = (save.ilePts || 0) + d.pts;
+      if (!save[DAILY.caseId] || !save[DAILY.caseId].done) save[DAILY.caseId] = JSON.parse(JSON.stringify(s));
+      persist();
+    }
+    if (!save.ile) chooseIle(openDailyEnd); else openDailyEnd();
+  }
+  function chooseIle(then) {
+    const box = modal('<h2>Tu joues pour quelle île ?</h2><p>Chaque enquête du jour rapporte des points à ton île. Défends tes couleurs !</p><div class="row">' +
+      Object.keys(TERS).map(k => `<button class="btn" data-ile="${k}">${ileLabel(k)}</button>`).join('') + '</div>', []);
+    box.querySelectorAll('[data-ile]').forEach(b => b.addEventListener('click', () => { save.ile = b.dataset.ile; persist(); closeModal(); if (then) then(); }));
+  }
+  function fmtTime(t) { return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+  function shareText() {
+    const n = dayNum(), d = (save.daily || {})[n] || {}, p = dailyPick(n), st = streak();
+    const errs = Object.values(d.err || {}).reduce((a, b) => a + b, 0);
+    let sq = ''; for (let i = 0; i < (d.nq || 0); i++) sq += i === d.hint ? '💡' : (d.err[i] >= 3 ? '🟥' : d.err[i] ? '🟨' : '🟩');
+    const ter = TER_OF[p.cid];
+    return `Makrelaj #${n} · Enquête du jour 🔎\n📍 ${p.name}${ter ? ' (' + ter.name + ')' : ''}\n⏱ ${fmtTime(d.time || 0)} · ❌ ${errs} · 💡 ${d.hint >= 0 ? 1 : 0}\n${sq}\n` +
+      `🔥 Série : ${st.n} jour${st.n > 1 ? 's' : ''}\n${save.ile ? ileLabel(save.ile) + ' : +' + (d.pts || 0) + ' pts pour mon île !\n' : ''}Qui fait mieux ? ${SITE}`;
+  }
+  function openShare() {
+    const txt = shareText();
+    const box = modal(`<h2>Partage ton résultat</h2><pre class="share-pre">${txt.replace(/</g, '&lt;')}</pre><p style="opacity:.75">La solution n'est pas dévoilée : seulement ton temps, tes erreurs et ta série.</p>`,
+      [{ label: '📋 Copier', keep: true, fn: () => { (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copié !', 'ok'), () => toast('Copie impossible ici')); } },
+       { label: '🟢 WhatsApp', primary: true, fn: () => window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank') }]);
+    if (navigator.share) {
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = '📤 Autre appli';
+      b.addEventListener('click', () => navigator.share({ text: txt }).catch(() => {}));
+      const row = box.querySelector('.row') || box; row.appendChild(b);
+    }
+  }
+  function openDailyEnd() {
+    const d = dsave(), st = streak();
+    modal(`<h2>Enquête du jour réussie ! 🎉</h2><p>${E ? E.fin : ''}</p>` +
+      `<p class="daily-stats">⏱ ${fmtTime(d.time || 0)} · ⭐ ${d.pts || 0} pts${save.ile ? ' pour ' + ileLabel(save.ile) : ''}</p>` +
+      `<p class="streak-big">🔥 ${st.n} jour${st.n > 1 ? 's' : ''} d'affilée</p>` +
+      (d.gelUsed ? `<p>🧊 Un gel a sauvé ta série !</p>` : '') + (d.gelWon ? `<p>🧊 7 jours : tu gagnes un gel de série !</p>` : '') +
+      '<p>Reviens demain pour une nouvelle enquête, dans une autre commune des Antilles, de Guyane ou de l\'océan Indien.</p>',
+      [{ label: 'Voir la ville' }, { label: '📤 Partager', primary: true, fn: openShare }]);
+  }
+  function openIles() {
+    const tot = save.ilePts || 0;
+    modal('<h2>Défi des îles 🏆</h2>' + (save.ile ? `<p>Tu joues pour <b>${ileLabel(save.ile)}</b>. Tu lui as rapporté <b>${tot} points</b>.</p>` : '<p>Tu n\'as pas encore choisi ton île.</p>') +
+      '<p>Chaque jour, partage ton résultat : tes amis voient pour quelle île tu joues et doivent faire mieux.</p>' +
+      '<p style="opacity:.75">Le classement en direct entre toutes les îles arrive bientôt.</p>',
+      [{ label: 'Changer d\'île', fn: () => chooseIle(renderTitle) }, { label: 'OK', primary: true }]);
+  }
+  function renderTitle() {
+    const box = $('#daily-box'); if (!box) return;
+    const n = dayNum(), d = (save.daily || {})[n], st = streak(), S = window.MK_SAISON;
+    const alive = streakAlive();
+    box.innerHTML = (S ? `<div class="season-banner">${S.emoji} <b>${S.nom}</b><br><small>${S.texte}</small></div>` : '') +
+      `<button id="btn-daily" class="btn primary big daily-btn">${d && d.done ? '✔ Enquête du jour #' + n + ' réussie<br><small>Partager mon résultat</small>' : '🔎 Enquête du jour #' + n + '<br><small>La même pour tout le monde</small>'}</button>` +
+      `<div class="title-stats"><span class="streak-pill ${alive ? '' : 'off'}">🔥 ${alive ? st.n : 0} jour${(alive ? st.n : 0) > 1 ? 's' : ''}</span>` +
+      `<span class="streak-pill">🧊 ${st.gel}</span><button class="streak-pill" id="btn-iles">${save.ile ? ileLabel(save.ile) : '🏆 Défi des îles'}</button></div>`;
+    $('#btn-daily').addEventListener('click', () => (d && d.done ? openShare() : startDaily()));
+    $('#btn-iles').addEventListener('click', openIles);
+  }
+  renderTitle();
+  window.MK_debug.daily = { dayNum, dailyPick, shareText, startDaily };
 })();
