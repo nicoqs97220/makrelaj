@@ -359,6 +359,7 @@
     refreshMarks(); renderPanel();
     if (fresh) scene.flyTo(c.pin.x, c.pin.y + 150, overviewZoom() * 2.2, 600);
     const s = state();
+    if (!s.t0 && !s.done) { s.t0 = Date.now(); persist(); }
     if (!s.intro) { s.intro = true; persist(); openIntro(); }
   }
 
@@ -393,9 +394,10 @@
       toast('Bien vu ! ' + Q.ok, 'ok', 4200);
       if (s.qi >= E.questions.length) {
         const before = unlockedSet();
-        s.done = true; persist();
+        s.done = true; s.time = Math.round((Date.now() - (s.t0 || Date.now())) / 1000); persist();
         lastUnlocked = unlockedSet().filter(x => !before.includes(x)).map(nameOf);
-        renderPanel(); setTimeout(DAILY ? dailyDone : openEnd, 1600);
+        // si le joueur a quitté l'enquête entre-temps, on n'ouvre pas la fin (évitait une erreur E = null)
+        renderPanel(); const endE = E, endFn = DAILY ? dailyDone : openEnd; setTimeout(() => { if (E === endE) endFn(); }, 1600);
       }
       else { persist(); renderPanel(); }
     } else if (Q.decoys && Q.decoys[id]) {
@@ -455,7 +457,7 @@
     const news = lastUnlocked.length
       ? `<p style="background:#d8f3dc;border:2px solid #2a9d8f;border-radius:10px;padding:8px 10px">🔓 <b>Nouvelles communes ouvertes :</b> ${lastUnlocked.join(', ')} !</p>` : '';
     modal(`<h2>Enquête résolue !</h2><p>${E.fin}</p>${news}`,
-      [{ label: 'Voir la ville' }, lastUnlocked.length
+      [{ label: 'Voir la ville' }, { label: '📤 Défie un ami', fn: openChallenge }, lastUnlocked.length
         ? { label: 'Voir la carte', primary: true, fn: () => show('map') }
         : { label: 'Autres enquêtes', primary: true, fn: enterHub }]);
   }
@@ -500,7 +502,11 @@
     return { cid: 'fdf', caseId: 'fdf1', titre: '', name: 'Fort-de-France' };
   }
   const dsave = () => { save.daily = save.daily || {}; const n = dayNum(); return save.daily[n] || (save.daily[n] = { t0: 0, err: {} }); };
-  function dailyErr(qi) { if (!DAILY) return; const d = dsave(); d.err[qi] = (d.err[qi] || 0) + 1; persist(); }
+  function dailyErr(qi) {
+    const s = state(); s.errN = (s.errN || 0) + 1;
+    if (DAILY) { const d = dsave(); d.err[qi] = (d.err[qi] || 0) + 1; }
+    persist();
+  }
   function streak() { return save.streak || (save.streak = { n: 0, best: 0, last: 0, gel: 1 }); }
   function streakAlive() { const s = streak(), gap = dayNum() - s.last; return s.n > 0 && (gap <= 1 || gap - 1 <= s.gel); }
   function startDaily() {
@@ -543,11 +549,31 @@
     let sq = ''; for (let i = 0; i < (d.nq || 0); i++) sq += i === d.hint ? '💡' : (d.err[i] >= 3 ? '🟥' : d.err[i] ? '🟨' : '🟩');
     const ter = TER_OF[p.cid];
     return `Makrelaj #${n} · Enquête du jour 🔎\n📍 ${p.name}${ter ? ' (' + ter.name + ')' : ''}\n⏱ ${fmtTime(d.time || 0)} · ❌ ${errs} · 💡 ${d.hint >= 0 ? 1 : 0}\n${sq}\n` +
-      `🔥 Série : ${st.n} jour${st.n > 1 ? 's' : ''}\n${save.ile ? ileLabel(save.ile) + ' : +' + (d.pts || 0) + ' pts pour mon île !\n' : ''}Qui fait mieux ? ${SITE}`;
+      `🔥 Série : ${st.n} jour${st.n > 1 ? 's' : ''}\n${save.ile ? ileLabel(save.ile) + ' : +' + (d.pts || 0) + ' pts pour mon île !\n' : ''}Qui fait mieux ? ${SITE}?jour`;
   }
-  function openShare() {
-    const txt = shareText();
-    const box = modal(`<h2>Partage ton résultat</h2><pre class="share-pre">${txt.replace(/</g, '&lt;')}</pre><p style="opacity:.75">La solution n'est pas dévoilée : seulement ton temps, tes erreurs et ta série.</p>`,
+  // « Défie un ami » : lien qui ouvre directement cette enquête chez l'ami (?e=identifiant).
+  function openChallenge() {
+    const s = state(), t = s.time ? fmtTime(s.time) : null, er = s.errN || 0;
+    const txt = `🔎 Makrelaj : « ${E.titre} » (${COMMUNE.name})\n` +
+      (t ? `Je l'ai résolue en ${t} avec ${er} erreur${er > 1 ? 's' : ''}.` : "J'ai résolu cette enquête.") +
+      ` À toi de jouer, si tu es plus fort ! 😏\n👉 ${SITE}?e=${encodeURIComponent(E.id)}`;
+    openShare(txt, 'Défie un ami');
+  }
+  function startLink(caseId) {
+    const cid = ALL_DATA.map(d => d.id).filter(id => caseId.startsWith(id) && /^\d+$/.test(caseId.slice(id.length)))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!cid) return false;
+    const c = getCommune(cid), e = c.enquetes.find(x => x.id === caseId);
+    if (!e || !e.playable) return false;
+    DAILY = null;
+    if (TER_OF[cid]) { TER = TER_OF[cid]; M = TER.map; }
+    COMMUNE = c; WORLD = c.world; mode = 'hub'; selected = null; pendingCase = caseId;
+    show('scene');
+    return true;
+  }
+  function openShare(txt, title) {
+    txt = txt || shareText();
+    const box = modal(`<h2>${title || 'Partage ton résultat'}</h2><pre class="share-pre">${txt.replace(/</g, '&lt;')}</pre><p style="opacity:.75">La solution n'est pas dévoilée : seulement ton temps, tes erreurs et ta série.</p>`,
       [{ label: '📋 Copier', keep: true, fn: () => { (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copié !', 'ok'), () => toast('Copie impossible ici')); } },
        { label: '🟢 WhatsApp', primary: true, fn: () => window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank') }]);
     if (navigator.share) {
@@ -584,5 +610,11 @@
     $('#btn-iles').addEventListener('click', openIles);
   }
   renderTitle();
-  window.MK_debug.daily = { dayNum, dailyPick, shareText, startDaily };
+  window.MK_debug.daily = { dayNum, dailyPick, shareText, startDaily, startLink };
+  // Lien reçu d'un ami : ?e=enquête ou ?jour (enquête du jour) → on ouvre directement le jeu dessus.
+  (function () {
+    const q = new URLSearchParams(location.search);
+    if (q.get('e')) startLink(q.get('e'));
+    else if (q.has('jour')) { const d = (save.daily || {})[dayNum()]; if (d && d.done) openShare(); else startDaily(); }
+  })();
 })();
